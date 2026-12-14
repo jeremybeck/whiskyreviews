@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 from collections.abc import Iterator
 
-MIGRATIONS = tuple(Path(__file__).with_name(name) for name in ("schema_v1.sql", "schema_v2.sql", "schema_v3.sql", "schema_v4.sql", "schema_v5.sql", "schema_v6.sql", "schema_v7.sql"))
+MIGRATIONS = tuple(Path(__file__).with_name(name) for name in ("schema_v1.sql", "schema_v2.sql", "schema_v3.sql", "schema_v4.sql", "schema_v5.sql", "schema_v6.sql", "schema_v7.sql", "schema_v8.sql"))
 
 
 def connect(path: Path, *, read_only: bool = False) -> sqlite3.Connection:

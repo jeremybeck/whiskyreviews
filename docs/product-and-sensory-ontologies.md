@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v8.json \
-  --labels data/catalog_reports/precision-labels-v8.json \
+  --journal data/catalog_reports/collection-decisions-v10-reviewed.json \
+  --labels data/catalog_reports/precision-labels-v10.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -158,7 +158,7 @@ INT-55 and INT-56 are In Review with full-corpus validation and publication resu
 
 ### Expanded catalog and source recovery
 
-The current publication uses `data/catalog_reports/collection-decisions-v3.json`. It contains 44 expressions and 1,934 reviewed assignments. The resolver accepted 23,157 tastings and left 17,721 units pending. It can resolve disagreements over extraction boundaries when the captured text contains a unique matching product heading. It quarantines the same captured first comment when the archive associates it with multiple reviewers, even if extraction chose different spans. The v3 journal drops 32 assignments on that evidence and preserves the preceding journal for comparison.
+The v3 publication used `data/catalog_reports/collection-decisions-v3.json`. It contains 44 expressions and 1,934 reviewed assignments. The resolver accepted 23,157 tastings and left 17,721 units pending. It can resolve disagreements over extraction boundaries when the captured text contains a unique matching product heading. It quarantines the same captured first comment when the archive associates it with multiple reviewers, even if extraction chose different spans. The v3 journal drops 32 assignments on that evidence and preserves the preceding journal for comparison.
 
 The region corrections for Talisker and Highland Park use the [Scotch Whisky Association distillery map](https://www.scotch-whisky.org.uk/media/2492/big-map-of-scotch-whisky-scotch-whisky-association-2025.pdf), [Talisker distillery information](https://www.malts.com/en-gb/talisker/visit) and [Highland Park distillery information](https://www.highlandparkwhisky.com/brand-story/distillery). The extracted regional claims remain available alongside these decisions.
 
@@ -211,3 +211,16 @@ python3 scripts/preview_heading_whiskey_assignments.py --batches --output data/c
 The v7 journal adds 68 curated definitions and 437 assignments. The v8 batch decisions identify 11 Aberlour A’Bunadh tastings from source headings that name the batch and agree with the extracted batch claim. They produce seven batch records with no inferred vintage, bottling date, or ABV. The lookup retains the release ID and includes the known batch fields for each linked tasting.
 
 The v8 seeded check uses 199 first-pass Codex labels. The remaining case is an anonymous reply with tasting text and no explicit bottle identification. Independent verification remains open.
+
+### Archived catalog evidence and provisional lookup
+
+The legacy preview requires a unique archived whiskey ID, compatible distillery, expression and age claims, and a product anchor located inside the captured tasting spans. Competing headings, known near aliases, conflicting facts and numbered releases are queued. A maturation description such as “first-fill bourbon hogshead” remains a source claim. A cask number can identify a bottling and stays out of expression-only approvals.
+
+```bash
+python3 scripts/preview_legacy_whiskey_catalog.py --output data/catalog_reports/legacy-expansion-next.json
+python3 scripts/lookup_whiskey_catalog.py --provisional "Mystery dram"
+```
+
+The v9 publication added 195 expression definitions and 258 assignments. The provisional lookup matches an exact captured label and returns source spans plus the original identity claims. It includes only unassigned tastings and does not feed approved profiles. The v9 integrity check found 19,857 provisional tastings and zero overlap with approved assignments.
+
+The v10 journal adds 173 assignments and 146 expressions after label review. One verified name variant remains an alias of Glenmorangie 18. Each approved assignment still lacks a release unless separate batch evidence establishes one. The 200-case sample includes 199 first-pass source-supported labels and one captured reply with inconclusive bottle identity. Independent verification remains open.

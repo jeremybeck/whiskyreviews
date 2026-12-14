@@ -93,3 +93,25 @@ def pending_counts(conn: sqlite3.Connection, run_id: str) -> dict:
         ):
             grouped[table][row["reason"]] = row["count"]
     return dict(grouped)
+
+
+def lookup_provisional(conn: sqlite3.Connection, run_id: str, label: str) -> dict:
+    """Find source-backed tastings whose expression has not received approval."""
+    if not label.strip():
+        raise ValueError("An exact extracted product label is required")
+    if not conn.execute("SELECT 1 FROM extraction_run WHERE run_id = ?", (run_id,)).fetchone():
+        raise ValueError(f"Unknown staged run {run_id!r}")
+    reviews = []
+    for row in conn.execute("""
+        SELECT * FROM provisional_tasting WHERE run_id = ? AND product_label = ? COLLATE NOCASE
+        ORDER BY review_id
+    """, (run_id, label.strip())):
+        review = dict(row)
+        review["sections"] = loads(review["sections"])
+        identity = loads(review.pop("raw_claims"))["identities"][0]
+        review["extracted_identity"] = {
+            "status": identity.get("status"), "facts": identity.get("facts", {}),
+            "legacy_id": str(identity["whiskey_id"]) if identity.get("whiskey_id") else None,
+        }
+        reviews.append(review)
+    return {"run_id": run_id, "requested_label": label, "status": "provisional", "reviews": reviews}
