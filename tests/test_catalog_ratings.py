@@ -3,6 +3,7 @@ import csv
 
 from src.catalog.database import connect, migrate
 from src.catalog.importer import import_run
+from src.catalog.matching import expression_key
 from src.catalog.ratings import ArchiveScore, ReviewTarget, attribute_score, materialize_ratings
 from src.catalog.reviews import materialize_tastings
 
@@ -67,3 +68,18 @@ def test_rating_lines_do_not_treat_dates_or_inline_ratios_as_scores():
     conflicted = ReviewTarget("review", ("oak 12",), (), ("Rating: 8/10\n8/100\n",))
     claim = attribute_score(ArchiveScore("source", "8", None), "Oak 12", [conflicted])
     assert claim.reason == "conflicting_score_scale"
+
+
+def test_numbered_rating_match_preserves_edition_strength_and_retasting_disambiguation():
+    def target(review_id, label):
+        return ReviewTarget(review_id, (expression_key(label),), (), (), label)
+
+    standard = target("standard", "Review #15: Oak 12 - 46% ABV")
+    special = target("special", "Review #16: Oak 12 Special Edition - 46% ABV")
+    archive = ArchiveScore("record-1", "90/100", None)
+    claim = attribute_score(archive, "Oak 12 - 46,0%", [special, standard])
+    assert (claim.review_id, claim.match_method, claim.status) == ("standard", "numbered_product_label", "accepted")
+    claim = attribute_score(archive, "Oak 12 - 48%", [standard, special])
+    assert claim.review_id is None and claim.reason == "conflicting_product_strength"
+    claim = attribute_score(archive, "Oak 12", [target("retasting", "Oak 12"), standard])
+    assert claim.review_id is None and claim.reason == "ambiguous_product_match"

@@ -240,3 +240,5 @@ python3 scripts/preview_archive_whiskey_assignments.py --output data/catalog_rep
 ```
 
 The v13 journal records 52 reviewed definitions, six aliases and 447 additional expression assignments. The reviews have source offsets, revision hashes and archived row IDs in the proposal report. The assignments carry no release ID. The seeded audit retains 182 previously checked matches and adds 17 checked against the captured tasting text. One first comment remains inconclusive and independent verification is still open.
+
+The v3 rating rule compares archival labels with normalized numbered headings and declared strength suffixes within the same source and reviewer. It preserves edition and bottler words, checks contradictory declared strengths, and requires a unique tasting across both the original and normalized labels. The v14 preview recovered 58 supported scores. Six previously accepted scores returned to the review queue after uncovering two overlapping tasting records for each label. The underlying extraction units and review IDs remain available for deduplication review.

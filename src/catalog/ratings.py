@@ -9,9 +9,9 @@ from bson.json_util import loads
 
 from .database import transaction
 from .matching import expression_key
-from .reviews import normalize_label
+from .reviews import _numbered_key, _STRENGTH_SUFFIX, normalize_label
 
-RATING_RULE_VERSION = "archive-rating-v2"
+RATING_RULE_VERSION = "archive-rating-v3"
 _NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?)"
 _SCORE = re.compile(rf"(?P<value>{_NUMBER})(?:\s*/\s*(?P<maximum>{_NUMBER}))?")
 _RANGE = re.compile(rf"(?P<minimum>{_NUMBER})\s*[-–]\s*(?P<maximum>{_NUMBER})")
@@ -53,6 +53,7 @@ class ReviewTarget:
     labels: tuple[str, ...]
     aliases: tuple[str, ...]
     sections: tuple[str, ...]
+    product_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -69,16 +70,41 @@ class RatingClaim:
     reason: str | None = None
 
 
+def _declared_strength(label: str) -> Decimal | None:
+    match = _STRENGTH_SUFFIX.search(label)
+    return Decimal(match["abv"].replace(",", ".")) if match else None
+
+
 def attribute_score(score: ArchiveScore, product: str, candidates: list[ReviewTarget]) -> RatingClaim:
-    key = expression_key(product or "")
-    matches = [target for target in candidates if key and key in (*target.labels, *target.aliases)]
+    product = product or ""
+    key = expression_key(product)
+    numbered_key = _numbered_key(product)
+    strength = _declared_strength(product)
+    matches = []
+    conflicting_strength = False
+    for target in candidates:
+        label = target.product_label or ""
+        numbered_match = bool(label and numbered_key and numbered_key == _numbered_key(label))
+        method = None
+        if key and key in target.labels:
+            method = "product_label"
+        elif key and key in target.aliases:
+            method = "approved_expression_alias"
+        elif numbered_match:
+            method = "numbered_product_label"
+        if method:
+            target_strength = _declared_strength(label)
+            if strength is not None and target_strength is not None and strength != target_strength:
+                conflicting_strength = True
+            else:
+                matches.append((target, method))
     claim = RatingClaim(score.archive_id, None, score.raw)
     if not matches:
-        return replace(claim, reason="no_verified_product_match")
+        reason = "conflicting_product_strength" if conflicting_strength else "no_verified_product_match"
+        return replace(claim, reason=reason)
     if len(matches) > 1:
         return replace(claim, reason="ambiguous_product_match")
-    target = matches[0]
-    method = "product_label" if key in target.labels else "approved_expression_alias"
+    (target, method), = matches
     claim = replace(claim, review_id=target.review_id, match_method=method)
     if not score.raw or not score.raw.strip():
         return replace(claim, status="excluded", reason="missing_score")
@@ -156,7 +182,8 @@ def materialize_ratings(conn: sqlite3.Connection, run_id: str) -> dict[str, int]
                 aliases += (expression_key(row["display_name"]),)
             sections = tuple(row["text"][span["start"]:span["end"]] for span in loads(row["sections"]))
             targets[row["content_id"], normalize_label(row["reviewer"])].append(
-                ReviewTarget(row["review_id"], (expression_key(row["product_label"]),), aliases, sections)
+                ReviewTarget(row["review_id"], (expression_key(row["product_label"]),), aliases, sections,
+                             row["product_label"])
             )
         claims = []
         for row in conn.execute("SELECT * FROM archive_record ORDER BY archive_id"):

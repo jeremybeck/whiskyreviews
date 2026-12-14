@@ -14,7 +14,7 @@ MATCHING_VERSION = "source-span-v1"
 HEADING_MATCHING_VERSION = "source-heading-v1"
 NUMBERED_HEADING_VERSION = "source-heading-numbered-v1"
 _REVIEW_PREFIX = re.compile(r"^review\s*#?\s*\d+\s*:\s*", re.IGNORECASE)
-_STRENGTH_SUFFIX = re.compile(r"\s+[-–—]\s+\d{1,2}(?:[.,]\d+)?\s*%(?:\s*ABV)?\s*$", re.IGNORECASE)
+_STRENGTH_SUFFIX = re.compile(r"\s+[-–—]\s+(?P<abv>\d{1,2}(?:[.,]\d+)?)\s*%(?:\s*ABV)?\s*$", re.IGNORECASE)
 _HASH_PREFIX = re.compile(r"^\s*#{1,6}\s*")
 _EMPHASIS = re.compile(r"^(?P<mark>\*{1,3}|_{1,3})(?P<name>.+?)(?P=mark)$")
 _MARKDOWN_HEADING = re.compile(r"^\s*(?:(?:#{1,6}\s+)(?P<heading>[^#]+?)\s*#*|(?P<mark>\*{1,3}|_{1,3})(?P<emphasis>.+?)(?P=mark))\s*$")

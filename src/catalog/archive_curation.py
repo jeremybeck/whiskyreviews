@@ -44,7 +44,8 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
     for row in conn.execute("""
         SELECT q.review_id, a.archive_id, a.content_id, a.product_label, a.reviewer, a.original_link
         FROM rating_claim q JOIN archive_record a USING (archive_id)
-        WHERE q.run_id = ? AND q.match_method = 'product_label' AND a.content_id IS NOT NULL
+        WHERE q.run_id = ? AND q.match_method IN ('product_label', 'numbered_product_label')
+          AND a.content_id IS NOT NULL
         ORDER BY a.archive_id
     """, (run_id,)):
         archived[row["review_id"]].append(row)
