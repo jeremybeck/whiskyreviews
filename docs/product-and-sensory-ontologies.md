@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v12.json \
-  --labels data/catalog_reports/precision-labels-v10.json \
+  --journal data/catalog_reports/collection-decisions-v13.json \
+  --labels data/catalog_reports/precision-labels-v13.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -230,3 +230,13 @@ The v10 journal adds 173 assignments and 146 expressions after label review. One
 Each expression profile now records separate fingerprints for its source inputs, assignments, taxonomy and aggregation rules. Direct and rolled-up mention rates use the described-phase denominator for the relevant ontology version. An assignment change invalidates both affected expressions. The replay fixture moves a tasting, rebuilds the profiles and compares their full output with a fresh journal replay.
 
 The numbered-cask scan found 432 review leads that still require individual release review. Two already link to approved expressions and explicitly state the cask or barrel and ABV within a verified section. The v12 journal records Balvenie 12 Single Barrel First Fill cask 12772 and Wild Turkey Kentucky Spirit barrel 2733. It records 2015 for the latter from the stated bottling date and preserves an unknown year for Balvenie.
+
+### Archived review labels and product anchors
+
+Run the read-only proposal against a catalog with ratings materialized. It uses the exact product match from the rating-attribution step to identify the associated archival row, regardless of whether that row has a usable score. The archive row and a product anchor within the captured tasting must agree. A competing active expression, contrary age or distiller evidence, or an explicit release claim leaves the tasting pending. Unknown labels surface as leads for reviewing new definitions and aliases.
+
+```bash
+python3 scripts/preview_archive_whiskey_assignments.py --output data/catalog_reports/archive-assignment-next.json
+```
+
+The v13 journal records 52 reviewed definitions, six aliases and 447 additional expression assignments. The reviews have source offsets, revision hashes and archived row IDs in the proposal report. The assignments carry no release ID. The seeded audit retains 182 previously checked matches and adds 17 checked against the captured tasting text. One first comment remains inconclusive and independent verification is still open.

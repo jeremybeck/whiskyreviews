@@ -114,10 +114,8 @@ def preview_matches(claims: list[ProductClaim], products: list[CatalogProduct]) 
     }
 
 
-def preview_catalog(conn: sqlite3.Connection, run_id: str) -> dict:
-    """Read staged data and accepted aliases without modifying assignments."""
-    if conn.execute("SELECT 1 FROM extraction_run WHERE run_id = ?", (run_id,)).fetchone() is None:
-        raise ValueError(f"Unknown staged run {run_id!r}")
+def catalog_products(conn: sqlite3.Connection) -> list[CatalogProduct]:
+    """Read active expression names and aliases with their matching facts."""
     producer_names = defaultdict(set)
     for row in conn.execute("""
         SELECT producer_id, display_name AS name FROM producer
@@ -130,7 +128,7 @@ def preview_catalog(conn: sqlite3.Connection, run_id: str) -> dict:
         field = "distillery" if role == "distiller" else "bottler"
         for name in producer_names[row["producer_id"]]:
             producers[row["expression_id"]].add((role, normalize_producer(name, field), row["producer_id"]))
-    products = [
+    return [
         CatalogProduct(row["expression_id"], row["display_name"], row["alias"], row["scope_producer_id"],
                        tuple(sorted(producers[row["expression_id"]])), row["age_status"], row["age_years"])
         for row in conn.execute("""
@@ -143,6 +141,13 @@ def preview_catalog(conn: sqlite3.Connection, run_id: str) -> dict:
             WHERE NOT EXISTS (SELECT 1 FROM expression_redirect r WHERE r.source_id = e.expression_id)
         """)
     ]
+
+
+def preview_catalog(conn: sqlite3.Connection, run_id: str) -> dict:
+    """Read staged data and accepted aliases without modifying assignments."""
+    if conn.execute("SELECT 1 FROM extraction_run WHERE run_id = ?", (run_id,)).fetchone() is None:
+        raise ValueError(f"Unknown staged run {run_id!r}")
+    products = catalog_products(conn)
     claims = [
         ProductClaim(row["review_id"], row["unit_id"], row["permalink"], row["product_label"],
                      WhiskeyIdentityFacts.model_validate(loads(row["raw_claims"])["identities"][0]["facts"]))

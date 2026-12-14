@@ -55,7 +55,12 @@ def _source_witness(text: str, spans: list[dict], key: str, competing_keys: set[
         return None
     for span in spans:
         excerpt = text[span["start"]:span["end"]]
-        opening = next((line.strip() for line in excerpt.splitlines() if line.strip()), "")
+        offset = span["start"]
+        for line in excerpt.splitlines(keepends=True):
+            if line.strip():
+                break
+            offset += len(line)
+        opening = text[offset:span["end"]].split("\n", 1)[0].strip()
         if not opening:
             continue
         emphasis = _LEADING_EMPHASIS.match(opening)
@@ -72,7 +77,7 @@ def _source_witness(text: str, spans: list[dict], key: str, competing_keys: set[
                               opening[intro.end():], maxsplit=1)[0]
             raw_candidates.append(phrase)
         if any(expression_key(part.rstrip("*_ -–—,|")) == key for part in raw_candidates):
-            return span["start"]
+            return offset
     return None
 
 
