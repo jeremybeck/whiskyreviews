@@ -126,7 +126,7 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v10-reviewed.json \
+  --journal data/catalog_reports/collection-decisions-v12.json \
   --labels data/catalog_reports/precision-labels-v10.json \
   --report data/catalog_reports/quality-next.json
 
@@ -224,3 +224,9 @@ python3 scripts/lookup_whiskey_catalog.py --provisional "Mystery dram"
 The v9 publication added 195 expression definitions and 258 assignments. The provisional lookup matches an exact captured label and returns source spans plus the original identity claims. It includes only unassigned tastings and does not feed approved profiles. The v9 integrity check found 19,857 provisional tastings and zero overlap with approved assignments.
 
 The v10 journal adds 173 assignments and 146 expressions after label review. One verified name variant remains an alias of Glenmorangie 18. Each approved assignment still lacks a release unless separate batch evidence establishes one. The 200-case sample includes 199 first-pass source-supported labels and one captured reply with inconclusive bottle identity. Independent verification remains open.
+
+### Profile provenance and numbered release evidence
+
+Each expression profile now records separate fingerprints for its source inputs, assignments, taxonomy and aggregation rules. Direct and rolled-up mention rates use the described-phase denominator for the relevant ontology version. An assignment change invalidates both affected expressions. The replay fixture moves a tasting, rebuilds the profiles and compares their full output with a fresh journal replay.
+
+The numbered-cask scan found 432 review leads that still require individual release review. Two already link to approved expressions and explicitly state the cask or barrel and ABV within a verified section. The v12 journal records Balvenie 12 Single Barrel First Fill cask 12772 and Wild Turkey Kentucky Spirit barrel 2733. It records 2015 for the latter from the stated bottling date and preserves an unknown year for Balvenie.

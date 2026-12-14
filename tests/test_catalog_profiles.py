@@ -59,6 +59,7 @@ def test_profiles_count_tastings_once_and_use_phase_denominator(comparison_store
         assert counts["peaty.smoky_burnt"]["direct_count"] == 0
         assert counts["peaty.smoky_burnt.smoke"]["direct_count"] == 1
         assert counts["peaty.smoky_burnt.smoke"]["phase_review_count"] == 2
+        assert counts["peaty.smoky_burnt.smoke"]["mention_rate"] == 0.5
         assert sum(len(review["ratings"]) for review in result["reviews"]) == 1
 
 
@@ -97,3 +98,47 @@ def test_sensory_migration_keeps_original_id_and_rejects_unmapped_evidence(compa
             SELECT original_concept_id, concept_id, polarity, intensity FROM sensory_observation
         """).fetchone()
         assert (original, mapped, polarity, intensity) == ("peaty.smoky_burnt.smoke", "smoke", None, None)
+
+
+def test_moving_review_invalidates_both_profiles_and_replays_reproducibly(comparison_store, tmp_path):
+    from src.catalog.decisions import apply_decisions, preview_decisions, replay_decisions
+
+    fixture = comparison_store
+    journal = tmp_path / "decisions.json"
+
+    def stage(name):
+        db = connect(tmp_path / name)
+        migrate(db)
+        import_run(db, fixture.store, fixture.archive, fixture.run_id)
+        materialize_tastings(db, fixture.run_id)
+        return db
+
+    with closing(stage("first.sqlite")) as db, closing(stage("replay.sqlite")) as fresh:
+        reviews = [row[0] for row in db.execute("SELECT review_id FROM tasting_review ORDER BY review_id")]
+        actions = [
+            {"kind": "add_expression", "expression_id": "oak", "display_name": "Oak 12"},
+            {"kind": "add_expression", "expression_id": "ash", "display_name": "Ash Reserve"},
+            *({"kind": "assign", "review_id": review_id, "expression_id": name,
+               "release_id": None, "evidence": "fixture"}
+              for review_id, name in zip(reviews[:3], ("oak", "oak", "ash"))),
+        ]
+        apply_decisions(db, journal, preview_decisions(db, actions), operation_id="seed", reviewer="Fixture", reason="Test")
+        rebuild_profiles(db, fixture.run_id)
+        before = lookup_expression(db, fixture.run_id, "oak")["profile"]["provenance"]
+        move = [{"kind": "assign", "review_id": reviews[0], "expression_id": "ash",
+                 "release_id": None, "evidence": "corrected fixture"}]
+        apply_decisions(db, journal, preview_decisions(db, move), operation_id="move", reviewer="Fixture", reason="Test")
+        assert lookup_expression(db, fixture.run_id, "oak")["profile"] is None
+        assert lookup_expression(db, fixture.run_id, "ash")["profile"] is None
+        rebuild_profiles(db, fixture.run_id)
+        replay_decisions(fresh, journal)
+        rebuild_profiles(fresh, fixture.run_id)
+        for name, count in (("oak", 1), ("ash", 2)):
+            profile = lookup_expression(db, fixture.run_id, name)["profile"]
+            assert profile == lookup_expression(fresh, fixture.run_id, name)["profile"]
+            assert (profile["review_count"], profile["rating_count"]) == (count, 0)
+        after = lookup_expression(db, fixture.run_id, "oak")["profile"]["provenance"]
+        assert after["input_hash"] != before["input_hash"]
+        assert after["assignment_hash"] != before["assignment_hash"]
+        assert after["taxonomy_hash"] == before["taxonomy_hash"]
+        assert after["rule_hash"] == before["rule_hash"]
