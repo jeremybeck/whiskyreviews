@@ -102,3 +102,19 @@ venv.bak/
 
 # mypy
 .mypy_cache/
+
+# Locally archived provider responses and backups can contain review content.
+data/raw_response_archive/
+data/mongodb_*_backup_*/
+
+# Local extraction results and source snapshots
+data/local_store/
+
+# Rebuildable whiskey catalog and reports
+data/whisky_collection.sqlite*
+data/catalog_reports/
+
+data/.catalog-build-*/
+
+# Verified local recovery snapshots
+data/catalog_backups/

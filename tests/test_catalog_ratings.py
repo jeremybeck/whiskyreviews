@@ -1,0 +1,50 @@
+from contextlib import closing
+import csv
+
+from src.catalog.database import connect, migrate
+from src.catalog.importer import import_run
+from src.catalog.ratings import ArchiveScore, ReviewTarget, attribute_score, materialize_ratings
+from src.catalog.reviews import materialize_tastings
+
+
+def test_scale_and_ambiguity_require_evidence():
+    target = ReviewTarget("one", ("oak",), (), ("Rating: 4.5/5",))
+    claim = attribute_score(ArchiveScore("a", "4.5", None), "Oak", [target])
+    assert (claim.normalized_score, claim.scale_source) == (90, "rating_in_verified_review_section")
+    claim = attribute_score(ArchiveScore("a", "0", "0-10"), "Oak", [target])
+    assert claim.normalized_score == 0
+    claim = attribute_score(ArchiveScore("a", "91", None), "Oak", [target])
+    assert claim.reason == "unknown_score_scale"
+    claim = attribute_score(ArchiveScore("a", "9/10", None), "Oak", [target, ReviewTarget("two", ("oak",), (), ())])
+    assert claim.reason == "ambiguous_product_match" and claim.review_id is None
+
+
+def test_distinct_comparison_ratings_no_guessing(comparison_store, tmp_path):
+    fixture = comparison_store
+    with fixture.archive.open(newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = reader.fieldnames
+        rows = list(reader)
+    for row in rows:
+        row["Reviewer Rating"] += "/100"
+    with fixture.archive.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(reversed(rows))
+    with closing(connect(tmp_path / "stage.sqlite")) as db:
+        migrate(db)
+        import_run(db, fixture.store, fixture.archive, fixture.run_id)
+        materialize_tastings(db, fixture.run_id)
+        assert materialize_ratings(db, fixture.run_id) == {"pending": 1, "accepted": 2}
+        ratings = db.execute("SELECT archive_id, normalized_score, reason FROM rating_claim ORDER BY archive_id")
+        assert [tuple(row) for row in ratings] == [
+            ("archive-1", None, "ambiguous_product_match"), ("archive-2", 91, None), ("archive-3", 0, None),
+        ]
+
+
+def test_rating_scale_survives_markdown_emphasis():
+    receiver = ReviewTarget("review", ("oak 12",), (), ("*Nose*: apple. **Score**: **87.5/100**",))
+    result = attribute_score(ArchiveScore("row", "87.5", None), "Oak 12", [receiver])
+    assert result.status == "accepted"
+    assert result.normalized_score == 87.5
+    assert result.scale_source == "rating_in_verified_review_section"

@@ -1,0 +1,17 @@
+[
+  {"kind": "add_producer", "producer_id": "lagavulin", "display_name": "Lagavulin"},
+  {"kind": "add_producer", "producer_id": "ardbeg", "display_name": "Ardbeg"},
+  {"kind": "add_producer", "producer_id": "glenfiddich", "display_name": "Glenfiddich"},
+  {"kind": "add_expression", "expression_id": "lagavulin-16", "display_name": "Lagavulin 16", "age_status": "stated", "age_years": 16},
+  {"kind": "add_expression", "expression_id": "lagavulin-distillers-edition", "display_name": "Lagavulin Distillers Edition"},
+  {"kind": "add_expression", "expression_id": "ardbeg-10", "display_name": "Ardbeg 10", "age_status": "stated", "age_years": 10},
+  {"kind": "add_expression", "expression_id": "glenfiddich-12", "display_name": "Glenfiddich 12", "age_status": "stated", "age_years": 12},
+  {"kind": "add_producer_role", "expression_id": "lagavulin-16", "producer_id": "lagavulin", "role": "distiller"},
+  {"kind": "add_producer_role", "expression_id": "lagavulin-distillers-edition", "producer_id": "lagavulin", "role": "distiller"},
+  {"kind": "add_producer_role", "expression_id": "ardbeg-10", "producer_id": "ardbeg", "role": "distiller"},
+  {"kind": "add_producer_role", "expression_id": "glenfiddich-12", "producer_id": "glenfiddich", "role": "distiller"},
+  {"kind": "add_alias", "expression_id": "lagavulin-16", "producer_id": "lagavulin", "alias": "Lagavulin 16 Year Old"},
+  {"kind": "add_alias", "expression_id": "lagavulin-distillers-edition", "producer_id": "lagavulin", "alias": "Lagavulin Distiller’s Edition"},
+  {"kind": "add_alias", "expression_id": "ardbeg-10", "producer_id": "ardbeg", "alias": "Ardbeg 10 Year Old"},
+  {"kind": "add_alias", "expression_id": "glenfiddich-12", "producer_id": "glenfiddich", "alias": "Glenfiddich 12 Year Old"}
+]

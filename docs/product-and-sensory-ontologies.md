@@ -1,0 +1,190 @@
+# Product and Sensory Ontologies
+
+[Whiskey Recommender milestone in Linear](https://linear.app/intellectual-jam/project/whiskey-recommender-ef2b3ff3fca0/overview#milestone-1aeb5df4-fec4-45f0-b4ff-bb0d85a33444)
+
+**First working result** — Look up Lagavulin 16 and return one row per tasting with reviewer, score and scale when available, phase-specific observations and original links. Include tastings without a known release. Keep Distillers Edition separate.
+
+Build a local SQLite collection from the saved `whiskey-full-multi-v2` run. Preserve the local JSON and raw response archive. Keep the existing MongoDB and Streamlit application running unchanged. This milestone ends with a validated dataset and query interface. Serving recommendations and rerunning extraction are separate work.
+
+## Build sequence
+
+Each numbered step is sized as a reviewable change. Start with a small fixture and carry it through every step before processing the full archive.
+
+### 1. Capture a reproducible baseline
+
+- Inventory the branch's untracked modules and tests. Verify a clean checkout can run the offline tests once the implementation files are committed. Keep generated databases, reports and source data out of Git. Verify backups of both local data directories.
+- Add a read-only audit command under `scripts/`. Use [LocalStore](../src/local_store.py) to decode BSON values. Record run ID, model, fingerprint, ontology version, source hashes and counts by status. Account for records outside the selected run.
+- Reproduce the baseline of 30,994 run items, 45,367 extracted units and 27,289 default expression contributions. The 19,900 distinct expression, submission ID, title and text combinations flag possible repeats. They are **not** a target row count.
+
+**Pass when** every difference from the saved reports has a reason and the audit leaves input hashes unchanged.
+
+### 2. Establish review identity and SQLite import
+
+Add migrations and an importer under `src/catalog/`. Enable foreign keys on each connection. Import into a temporary database in a transaction and keep the previous build until validation passes.
+
+| Record | Identity and relationships |
+| --- | --- |
+| Source post | Platform and submission ID. Preserve permalink and author. |
+| Source content | Post, body or comment locator, text hash and revision. Keep distinct comments and edits. |
+| Archive record | Original UUID, raw product label, reviewer, date, rating and link. Retain every row. |
+| Extracted unit | Existing unit ID, extraction ID, content version, verified spans, attribution and original facts. |
+| Review | Durable tasting ID and reviewer. A mapping table links all supporting units and records to this review. |
+
+Group repeated imports by underlying content. Compare verified spans and product evidence within a group. Collapse only equivalent tastings. Prefer clear, current evidence with verified sections and use a deterministic tie-breaker. Queue conflicting, overlapping or unclear matches. Never merge on title, post ID, ordinal or expression alone.
+
+**Pass when** a synthetic comparison imported twice with two products yields two reviews, four supporting units and all archive rows. Separate comments and explicit re-tastings survive. Reimporting the same run adds zero reviews.
+
+### 3. Build the product catalog
+
+- Use [expression groups](../src/identity_expressions.py) and producer candidates to seed a review queue. Start with the highest-volume groups after deduplication. Persist approved IDs, aliases, merges and corrections in a separate versioned decision log that survives rebuilding SQLite.
+- Model producers with distiller, bottler and owner roles. Give each expression a durable ID. Link optional releases by expression with batch, vintage, bottling year, cask and ABV when known. Require any assigned release to belong to the assigned expression. Preserve legacy whiskey IDs in a crosswalk.
+- Separate origin, region, designation, style, grain, maturation and age status. Store extracted claims alongside curated facts. Keep unknown, explicit negatives and Other distinct. Review region-only conflicts first, starting with Talisker and Highland Park. Retain unresolved geography where appropriate.
+- Preview each decision with affected reviews, evidence and conflicts. Reuse [journal](../src/identity_journal.py) safeguards for stale inputs and rollback. Recompute affected profiles after changes.
+
+**Pass when** punctuation variants of Distillers Edition resolve together after approval, standard Lagavulin 16 stays separate, and renaming an alias preserves existing IDs. Reject cross-expression release assignments.
+
+### 4. Attribute ratings to individual tastings
+
+Match archive rows within the source content using the reviewer and product label, approved aliases and any distinguishing release facts. Keep raw score, scale, provenance and match method. Normalize only known scales. Retain decimals and zero. Allow multiple source claims but at most one accepted rating per review. Queue ties, contradictory scores and unknown scales.
+
+**Pass when** two different scores in a comparison attach to the correct products even if extraction order reverses. A single ambiguous score contributes to neither average. Every accepted score links to its archive evidence.
+
+### 5. Version sensory evidence and rebuild profiles
+
+This work can start after step 2. Integrate with the catalog and ratings after steps 3 and 4.
+
+- Import the [concept hierarchy](../src/whiskey_tasting_ontology.py) with version, parent, aliases and explicit mappings for retired IDs. Check for cycles and unmapped concepts. Retain original IDs.
+- Link observations to review, evidence record, phase and concept. Support optional phrase spans, polarity and stated intensity. Preserve missing values for historical evidence. Keep review-level spans distinct from phrase-level evidence. Exclude explicit negations from positive counts.
+- Adapt [aggregation](../src/corpus_aggregation.py) and [profile building](../src/expression_profiles.py) to consume accepted review IDs. Count each concept and ancestor once per review and phase. Store direct and rolled-up counts, phase denominators, axis coverage, distinct reviewers and rating distributions. Keep provisional identities separately queryable.
+
+**Pass when** two smoke mentions count once, an undescribed finish stays out of its denominator, and two related child concepts count once toward their shared parent. A review with no rating still contributes sensory evidence.
+
+### 6. Validate and publish the local collection
+
+Provide a single offline rebuild command, a quality report and a documented expression lookup. Aggregate ratings and observations independently before joining so multiple notes cannot multiply ratings.
+
+| Check | Acceptance |
+| --- | --- |
+| Import accounting | Each input unit maps to a review or a documented exclusion or pending reason. All accepted ratings and observations have source links. |
+| Deduplication | No known duplicate contributions. Inspect large count changes and sample both collapsed and retained comparisons. |
+| Catalog coverage | Proposed target of 90% of distinct clear reviews assigned to an approved expression. Include unresolved clear reviews in the denominator. |
+| Match precision | Proposed target of 98% correct in a seeded random audit of 200 assigned reviews. Record sample size, errors and uncertainty. Audit difficult cases separately. |
+| Reproducibility | Two builds from identical inputs and decisions have matching sorted logical exports. Foreign key and integrity checks pass. No model calls. |
+| User query | Lagavulin 16 returns the expected tastings and evidence. Compare Ardbeg 10 and Glenfiddich 12 before and after cleanup and explain the count changes. |
+
+Publish the validated file as `data/whisky_collection.sqlite` only after the integrity checks pass. Retain the previous file for rollback. Report unresolved cases and target shortfalls without relaxing identity rules to raise coverage.
+
+## Run the baseline audit
+
+Install the repo requirements and pytest in a Python 3.11 environment. The audit reads the local JSON snapshot. A clean checkout also needs the extraction modules and tests from the current working tree, including `src/local_store.py` and `src/multi_review_pipeline.py`, which were untracked when the baseline was recorded. Use the synthetic fixture tests without the corpus.
+
+```bash
+python3 scripts/audit_whiskey_catalog.py --run-id whiskey-full-multi-v2 \
+  --expression-report data/local_store/reports/expression-profiles.json \
+  --output /tmp/whiskey-catalog-audit.json
+python3 -m pytest -q tests
+```
+
+Use a new output path for each run. Compare the sorted source and collection hashes across runs. The saved run contains 30,994 items and 45,367 units. The saved profile contains 27,289 contributions and 19,900 distinct expression and source combinations. The audit found 68 units and 19 extractions outside the selected run.
+
+Keep verified copies of both `data/local_store/` and `data/raw_response_archive/`. Check a backup by comparing file counts and content hashes to a quiescent source snapshot, then restore and read a sample into a separate directory. Local directory presence alone cannot verify a backup.
+
+SQLite clients should use `src.catalog.database.connect` to enable foreign keys and `migrate` before writes. Migrations take a caller-owned connection and commit schema and version changes together. Open published databases with `read_only=True` for queries.
+
+## Stage reviews and preview matches
+
+Use a disposable SQLite path until the publication command is available.
+
+```bash
+python3 scripts/stage_whiskey_catalog.py --run-id whiskey-full-multi-v2 \
+  --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
+  --database /tmp/whiskey-staging.sqlite --resolve-tastings
+python3 scripts/preview_whiskey_catalog.py --run-id whiskey-full-multi-v2 \
+  --database /tmp/whiskey-staging.sqlite --output /tmp/whiskey-match-preview.json
+```
+
+The archive and saved extraction use different UUIDs. The importer preserves both and looks for a unique exact combination of post ID, reviewer and product when a UUID does not resolve. It records the method so rating attribution can audit the link. A link to an individual comment requires evidence for that comment ID. The historical collector saved the text of the oldest top-level comment. Its relative location and revision hash allow deduplication within the captured text even when we only have a post permalink.
+
+### Implementation checkpoint
+
+- **INT-44** — Both full audits produced identical output. The branch still needs its untracked dependencies committed for a clean checkout. Backup equivalence remains unverified. Linear was updated to In Progress.
+- **INT-45 and INT-46** — SQLite constraints, atomic migrations and offline import are implemented. The full staging database passed foreign-key checks with 45,367 units, 45,367 evidence records and 31,230 archive rows. The importer reported 1,412 ambiguous archive comment links, 1,239 unmatched archive rows and 416 ambiguous archive crosswalks.
+- **INT-47** — The full resolver produced 22,403 tastings from 25,416 linked units. The 19,951 pending units consist of 10,051 overlapping product spans, 5,465 conflicts at identical spans and 4,435 unclear attributions. Audit those groups before broadening the rules.
+- **INT-48 and INT-49** — The schema and typed repository enforce product and release constraints. The read-only preview generates expression candidates and flags region conflicts. The curated decision log and seeded catalog remain necessary for a run with approved assignments.
+
+Linear's connector required reauthentication, and the desktop renderer stopped loading after the INT-44 status change. Results for the subsequent issues are recorded here pending synchronization.
+
+## Replay decisions and rebuild the collection
+
+The decision journal is the source of truth for catalog edits. Each approved batch records the reviewer, reason, affected rows, source fingerprints and the before and after state hashes. The reviewed preview must still match when applying it. Reapply with the same operation ID to recover from an interrupted command. Reverse later batches before reversing an older batch. Keep the journal with the source backup.
+
+The working journal for the initial import is `data/catalog_reports/collection-decisions.json`. It contains the reviewed actions from `catalog/seed_actions.json` plus 314 assignments. The assignments require an exact normalized expression label and compatible producer. The three age-stated expressions also require the stated age. The journal records Codex as the reviewer for those seed decisions. A separate seeded precision audit remains open.
+
+```bash
+python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite preview catalog/seed_actions.json > /tmp/whiskey-decision-preview.json
+python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite apply /tmp/whiskey-decision-preview.json /tmp/new-whiskey-decisions.json --operation-id seed-products-v1 --reviewer "Reviewer name" --reason "Reviewed benchmark identity definitions"
+
+python3 scripts/build_whiskey_catalog.py \
+  --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
+  --journal data/catalog_reports/collection-decisions.json \
+  --report data/catalog_reports/quality-next.json
+
+python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
+python3 scripts/inspect_whiskey_quality.py \
+  --historical-profile data/local_store/reports/expression-profiles.json \
+  --output data/catalog_reports/benchmark-next.json
+```
+
+Use fresh report paths. For a reproducibility check, add `--compare-report data/catalog_reports/quality-v1.json` when rebuilding from the same source and journal. When a publication replaces a valid database, the previous file is retained as `data/whisky_collection.sqlite.previous`. To roll back a publication, first verify the previous database with the inspection command using `--database data/whisky_collection.sqlite.previous`. Close any writable clients before replacing the current file with the verified copy.
+
+### First published collection
+
+The structural checks passed for the full corpus. The build materialized 22,403 sensory records and 293,544 observations. It accepted 480 ratings with supported scales and queued 30,617 claims. The archive mixes scoring systems, so a bare numeric value without scale evidence stays pending.
+
+| Expression | Historical profile units | Distinct linked tastings from those units | Published assignments |
+| --- | ---: | ---: | ---: |
+| Lagavulin 16 | 182 | 118 | 111 |
+| Ardbeg 10 | 198 | 121 | 110 |
+| Glenfiddich 12 | 167 | 92 | 92 |
+
+The historical counts use exact normalized product and age matches in the saved profiles. The published counts reflect duplicate collapse, pending overlaps or conflicting titles, and the scope of the reviewed assignment journal. A published assignment can also come from a distinct review that was outside the old profile. The Lagavulin 16 lookup returns 111 individual reviews, four accepted ratings, 1,344 observations and links to original posts. All 111 release IDs are unknown.
+
+The seed covers at most 1.4% of the distinct clear tastings. The lower bound is 0.83% when every unresolved clear unit is counted separately. The proposed coverage target is 90%. The quality report contains a seeded 200-review sample with zero independent audit labels so far. It reports precision as unavailable.
+
+The Linear desktop app recovered on relaunch. INT-44 contains the baseline results and remains In Progress. INT-45, INT-46 and INT-48 are Done. INT-47 and INT-49 through INT-54 contain their implementation results and are In Review.
+
+INT-55 and INT-56 are In Review with full-corpus validation and publication results. Both full builds produced the logical hash `7bae2296742d96ac8319d2929a874ef4948f21c104d23c72753cb068655f384e` and byte-identical quality reports. The second publication retained the previous SQLite file. The seeded precision audit, open coverage work and verification of independent source backups remain outstanding.
+
+### Expanded catalog and source recovery
+
+The current publication uses `data/catalog_reports/collection-decisions-v3.json`. It contains 44 expressions and 1,934 reviewed assignments. The resolver accepted 23,157 tastings and left 17,721 units pending. It can resolve disagreements over extraction boundaries when the captured text contains a unique matching product heading. It quarantines the same captured first comment when the archive associates it with multiple reviewers, even if extraction chose different spans. The v3 journal drops 32 assignments on that evidence and preserves the preceding journal for comparison.
+
+The region corrections for Talisker and Highland Park use the [Scotch Whisky Association distillery map](https://www.scotch-whisky.org.uk/media/2492/big-map-of-scotch-whisky-scotch-whisky-association-2025.pdf), [Talisker distillery information](https://www.malts.com/en-gb/talisker/visit) and [Highland Park distillery information](https://www.highlandparkwhisky.com/brand-story/distillery). The extracted regional claims remain available alongside these decisions.
+
+The first-pass seeded product review found explicit expression support for 198 of 200 sampled assignments. Two first comments did not contain enough evidence to identify the bottle and were left unlabeled. This check used captured review spans and titles. Reviewer authorship and independent precision remain unverified. The proposed 90% coverage target is still open. The current bounds are 5.31% to 8.35%.
+
+The local recovery archives under `data/catalog_backups/` have separate file counts, manifest hashes and archive hashes. Verification compared 286,564 extraction-store files and 31,012 raw-response files against their source contents and successfully restored and parsed a sample from each. These copies share the workspace filesystem. An isolated source snapshot passed the offline tests, but a checkout from Git still needs the working files tracked and committed.
+
+To check a new build without replacing the published collection, add `--dry-run`. Use `--compare-report` with a report for the corresponding decision journal to require a matching logical hash.
+
+The v3 lookup returns 104 Lagavulin 16 reviews, 13 accepted ratings and 1,254 sensory observations. Across the full collection, 1,234 rating claims have supported scales. Earlier builds recognized fewer scores because rating labels surrounded by Markdown emphasis were missed. The review benchmark records 100 Ardbeg 10 and 81 Glenfiddich 12 assignments after the stricter provenance checks.
+
+A read-only review of the older whiskey IDs found 62 expression crosswalk proposals supported by at least two distinct current tastings, with 64 single-tasting leads left pending. These links are in `data/catalog_reports/legacy-crosswalk-v3.json` for review. They do not identify a specific release. A verified copy of the v3 decision journal is in `data/catalog_backups/`.
+
+A full v3 dry run matched the published logical hash `c226cac53372c4964e68a0ecad8cafb381cc4ff905e2aee26f5a20951c3b2baf` without replacing the database. The labeled check and schema versions are recorded in `data/catalog_reports/reproducibility-v3.json`. The previous SQLite publication also opened and passed integrity checks when restored to a separate temporary directory.
+
+### Next catalog and legacy crosswalk batch
+
+The v4 decision journal defines 121 expressions and assigns 2,945 tastings. The additional expressions use exact labels and source evidence, including named blends whose distillery is unknown. For new proposals drawn from a captured comment, product evidence must occur in the verified review spans. An unverified parent post title cannot identify a bottle in a reply.
+
+The legacy crosswalk now links 93 archived whiskey IDs at the expression level. Repeated tasting assignments and the archived canonical identity must agree. The 177 remaining leads stay in the review report. No bottling or release was inferred by the crosswalk.
+
+`data/catalog_reports/benchmark-v4.json` retains the seeded product evidence check. It records 199 supported expression labels and one unlabeled case. The labels are a first-pass Codex review and require independent verification. The proposed coverage target remains open.
+
+To review remaining tasting identity conflicts, run the read-only preview against the latest database.
+
+```bash
+python3 scripts/preview_pending_whiskey_tastings.py --output data/catalog_reports/pending-tastings-next.json
+```
+
+The queue lists exact source URLs, revision hashes, extraction IDs and bounded section previews. It groups shared-comment authorship conflicts and ranks groups by the number of clear units they affect.
