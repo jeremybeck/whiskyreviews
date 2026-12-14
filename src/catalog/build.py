@@ -80,6 +80,10 @@ def build_catalog(store, archive: Path, run_id: str, output: Path, *, journal: P
                 sensory = materialize_sensory(conn, run_id)
                 profiles = rebuild_profiles(conn, run_id)
                 quality = validate_catalog(conn, run_id, labels=labels)
+                active_reviews = quality["coverage"]["resolved_tastings"]
+                if tastings["reviews"] != active_reviews:
+                    tastings["redirected"] = tastings["reviews"] - active_reviews
+                tastings["reviews"] = active_reviews
                 sqlite_schema_version = conn.execute("PRAGMA user_version").fetchone()[0]
                 if not quality["structural_checks_passed"]:
                     raise ValueError(f"Catalog integrity check failed {quality['problems']}")

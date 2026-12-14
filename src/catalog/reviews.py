@@ -1,6 +1,7 @@
 """Resolve repeated extraction units to tastings using verified source spans."""
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from bson.json_util import loads
 import re
 import sqlite3
@@ -120,6 +121,11 @@ def _numbered_key(label: str) -> str:
     return expression_key(_STRENGTH_SUFFIX.sub("", without_prefix))
 
 
+def declared_strength(label: str) -> Decimal | None:
+    match = _STRENGTH_SUFFIX.search(label)
+    return Decimal(match["abv"].replace(",", ".")) if match else None
+
+
 def _numbered_headings(text: str) -> list[tuple[int, str]]:
     offset = 0
     results = []
@@ -135,6 +141,35 @@ def _numbered_headings(text: str) -> list[tuple[int, str]]:
                 results.append((offset + line.index(product), key))
         offset += len(line)
     return results
+
+
+def validate_duplicate_tasting(conn: sqlite3.Connection, source_id: str, target_id: str) -> None:
+    """Check a reviewed duplicate against both immutable physical tastings."""
+    rows = conn.execute("""
+        SELECT r.content_id, r.run_id, r.reviewer, u.unit_id, u.product_label, u.sections, u.raw_claims
+        FROM active_tasting r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+        WHERE r.review_id IN (?, ?)
+    """, (source_id, target_id)).fetchall()
+    if len(rows) != 2:
+        raise ValueError("A duplicate decision requires two distinct active tastings")
+    if len({(row["run_id"], row["content_id"], row["reviewer"]) for row in rows}) != 1:
+        raise ValueError("Duplicate tastings must share the run, source revision and reviewer")
+    candidates = []
+    for row in rows:
+        identity, = loads(row["raw_claims"])["identities"]
+        spans = tuple((span["start"], span["end"]) for span in loads(row["sections"]))
+        candidates.append(Candidate(row["unit_id"], row["content_id"], row["reviewer"],
+                                    _numbered_key(row["product_label"]), spans, identity["facts"]))
+    first, second = candidates
+    if not first.label or first.label != second.label or _conflicts(candidates, normalize_expression=True):
+        raise ValueError("Duplicate tastings have incompatible product evidence")
+    strengths = {strength for row in rows if (strength := declared_strength(row["product_label"])) is not None}
+    if len(strengths) > 1:
+        raise ValueError("Duplicate tastings declare different strengths")
+    if not any(all(any(low <= start and end <= high for low, high in outer.sections)
+                   for start, end in inner.sections)
+               for inner, outer in ((first, second), (second, first))):
+        raise ValueError("A duplicate tasting's verified spans must be contained in the other tasting")
 
 
 def recover_heading_tastings(candidates: list[Candidate], result: Resolution, run_id: str, *,

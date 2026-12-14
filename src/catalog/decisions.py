@@ -10,7 +10,7 @@ import tempfile
 from ..durable_identity import digest
 from .database import transaction
 from .products import Assignment, Expression, ProductCatalog, Release
-from .reviews import normalize_label
+from .reviews import normalize_label, validate_duplicate_tasting
 
 VERSION = 1
 
@@ -26,6 +26,7 @@ _KEYS = {
     "review_assignment": ("review_id",),
     "legacy_whiskey_crosswalk": ("whiskey_id",),
     "expression_redirect": ("source_id",),
+    "review_redirect": ("source_id",),
 }
 
 
@@ -37,7 +38,9 @@ def _snapshot(conn):
 
 
 def _state_hash(snapshot):
-    return digest({name: sorted(rows.values(), key=digest) for name, rows in snapshot.items()})
+    # A pre-v9 journal has the same baseline as a catalog with no tasting redirects.
+    return digest({name: sorted(rows.values(), key=digest) for name, rows in snapshot.items()
+                   if name != "review_redirect" or rows})
 
 
 def _changes(previous, current):
@@ -106,6 +109,23 @@ def _merge(conn, source_id, target_id):
     conn.execute("INSERT INTO expression_redirect VALUES (?, ?)", (source_id, target_id))
 
 
+def _merge_reviews(conn, source_id, target_id, evidence):
+    validate_duplicate_tasting(conn, source_id, target_id)
+    assignments = {row["review_id"]: row for row in conn.execute(
+        "SELECT * FROM review_assignment WHERE review_id IN (?, ?)", (source_id, target_id))}
+    source, target = assignments.get(source_id), assignments.get(target_id)
+    if source is not None and target is not None:
+        if (source["expression_id"] != target["expression_id"]
+                or (source["release_id"] and target["release_id"] and source["release_id"] != target["release_id"])):
+            raise ValueError("Resolve conflicting expression or release assignments before merging tastings")
+    if source is not None and (target is None or (source["release_id"] and target["release_id"] is None)):
+        ProductCatalog(conn).assign(Assignment(target_id, source["expression_id"], source["release_id"],
+                                                source["evidence"]))
+    conn.execute("DELETE FROM review_assignment WHERE review_id = ?", (source_id,))
+    conn.execute("UPDATE review_redirect SET target_id = ? WHERE target_id = ?", (target_id, source_id))
+    conn.execute("INSERT INTO review_redirect VALUES (?, ?, ?)", (source_id, target_id, evidence))
+
+
 def _apply_action(conn, action):
     catalog = ProductCatalog(conn)
     values = dict(action)
@@ -127,6 +147,8 @@ def _apply_action(conn, action):
         catalog.add_attribute(**values)
     elif kind == "merge":
         _merge(conn, **values)
+    elif kind == "merge_reviews":
+        _merge_reviews(conn, **values)
     elif kind in {"add_producer", "add_producer_alias", "add_alias", "add_producer_role", "add_attribute", "link_legacy"}:
         getattr(catalog, kind)(**values)
     else:
@@ -135,10 +157,14 @@ def _apply_action(conn, action):
 
 def _review_hashes(conn, actions):
     hashes = {}
+    assignment_ids = set()
+    merge_ids = set()
     for action in actions:
-        if action.get("kind") != "assign":
-            continue
-        review_id = action["review_id"]
+        if action.get("kind") == "assign":
+            assignment_ids.add(action["review_id"])
+        elif action.get("kind") == "merge_reviews":
+            merge_ids.update((action["source_id"], action["target_id"]))
+    for review_id in sorted(assignment_ids | merge_ids):
         row = conn.execute("""
             SELECT r.*, u.raw_claims, c.revision_hash FROM tasting_review r
             JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
@@ -147,7 +173,12 @@ def _review_hashes(conn, actions):
         """, (review_id,)).fetchone()
         if not row:
             raise ValueError(f"Unknown tasting {review_id}")
-        hashes[review_id] = digest(dict(row))
+        evidence = dict(row)
+        if review_id in merge_ids:
+            selected = conn.execute("SELECT product_label, sections FROM extraction_unit WHERE unit_id = ?",
+                                    (row["selected_unit_id"],)).fetchone()
+            evidence.update(dict(selected))
+        hashes[review_id] = digest(evidence)
     return hashes
 
 
@@ -207,6 +238,9 @@ def _apply_changes(conn, changes):
                 affected.add(value["expression_id"])
             if value and table == "expression_redirect":
                 affected.update((value["source_id"], value["target_id"]))
+            if value and table == "review_redirect":
+                affected.update(row[0] for row in conn.execute(
+                    "SELECT expression_id FROM review_assignment WHERE review_id = ?", (value["target_id"],)))
         if row is not None:
             columns = ", ".join(row)
             placeholders = ", ".join("?" for _ in row)

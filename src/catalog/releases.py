@@ -39,7 +39,7 @@ def propose_batch_releases(conn: sqlite3.Connection, run_id: str) -> dict:
     for row in conn.execute("""
         SELECT r.review_id, u.unit_id, u.product_label, u.raw_claims, u.sections,
                p.permalink, c.text, c.revision_hash, a.expression_id, a.release_id
-        FROM tasting_review r JOIN extraction_unit u ON r.selected_unit_id = u.unit_id
+        FROM active_tasting r JOIN extraction_unit u ON r.selected_unit_id = u.unit_id
         JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
         LEFT JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ? AND a.release_id IS NULL AND lower(u.product_label) LIKE '%batch%'

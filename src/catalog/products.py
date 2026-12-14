@@ -92,6 +92,9 @@ class ProductCatalog:
         ))
 
     def assign(self, assignment: Assignment) -> None:
+        if self.connection.execute("SELECT 1 FROM review_redirect WHERE source_id = ?",
+                                   (assignment.review_id,)).fetchone():
+            raise ValueError("Use the active tasting ID for new assignments")
         self.connection.execute("""
             INSERT INTO review_assignment VALUES (?, ?, ?, ?)
             ON CONFLICT (review_id) DO UPDATE SET

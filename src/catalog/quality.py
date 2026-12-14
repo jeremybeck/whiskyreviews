@@ -59,10 +59,21 @@ def _find_problems(conn, run_id):
             SELECT count(*) FROM review_assignment a JOIN tasting_review r USING (review_id)
             JOIN expression_redirect e ON e.source_id = a.expression_id WHERE r.run_id = ?
         """,
+        "invalid_tasting_redirect": """
+            SELECT count(*) FROM review_redirect d
+            JOIN tasting_review s ON s.review_id = d.source_id
+            JOIN tasting_review t ON t.review_id = d.target_id
+            WHERE s.run_id = ? AND (s.run_id <> t.run_id OR s.content_id <> t.content_id
+                OR s.reviewer <> t.reviewer
+                OR EXISTS (SELECT 1 FROM review_redirect WHERE source_id = d.target_id)
+                OR EXISTS (SELECT 1 FROM review_assignment WHERE review_id = d.source_id)
+                OR EXISTS (SELECT 1 FROM rating_claim WHERE review_id = d.source_id)
+                OR EXISTS (SELECT 1 FROM sensory_record WHERE review_id = d.source_id))
+        """,
         "duplicate_physical_tasting": """
             SELECT count(*) FROM (
                 SELECT r.content_id, r.reviewer, u.sections
-                FROM tasting_review r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+                FROM active_tasting r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
                 WHERE r.run_id = ? GROUP BY r.content_id, r.reviewer, u.sections HAVING count(*) > 1
             )
         """,
@@ -81,7 +92,7 @@ def _sample(conn, run_id, seed, limit):
     rows = [dict(row) for row in conn.execute("""
         SELECT r.review_id, a.expression_id, e.display_name, p.permalink, u.product_label, u.sections,
                r.content_id, a.evidence
-        FROM review_assignment a JOIN tasting_review r USING (review_id)
+        FROM review_assignment a JOIN active_tasting r USING (review_id)
         JOIN expression e USING (expression_id)
         JOIN source_content c ON c.content_id = r.content_id JOIN source_post p USING (post_id)
         JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
@@ -113,9 +124,9 @@ def validate_catalog(conn: sqlite3.Connection, run_id: str, *, seed: str = "whis
                      labels: dict[str, bool] | None = None, include_logical_hash: bool = True) -> dict:
     if not conn.execute("SELECT 1 FROM extraction_run WHERE run_id = ?", (run_id,)).fetchone():
         raise ValueError(f"Unknown staged run {run_id!r}")
-    reviews = conn.execute("SELECT count(*) FROM tasting_review WHERE run_id = ?", (run_id,)).fetchone()[0]
+    reviews = conn.execute("SELECT count(*) FROM active_tasting WHERE run_id = ?", (run_id,)).fetchone()[0]
     assigned = conn.execute("""
-        SELECT count(*) FROM review_assignment a JOIN tasting_review r USING (review_id) WHERE r.run_id = ?
+        SELECT count(*) FROM review_assignment a JOIN active_tasting r USING (review_id) WHERE r.run_id = ?
     """, (run_id,)).fetchone()[0]
     unresolved_clear_units = conn.execute("""
         SELECT count(*) FROM unit_disposition d JOIN extraction_unit u USING (unit_id)

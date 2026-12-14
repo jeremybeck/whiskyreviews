@@ -113,7 +113,7 @@ def materialize_sensory(conn: sqlite3.Connection, run_id: str, *, target_version
                          (run_id,))
         evidence = conn.execute("""
             SELECT r.review_id, s.evidence_id, s.ontology_version, s.raw_evidence, u.sections
-            FROM tasting_review r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+            FROM active_tasting r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
             LEFT JOIN staged_evidence s ON s.unit_id = u.unit_id
             WHERE r.run_id = ? ORDER BY r.review_id, s.evidence_id
         """, (run_id,))

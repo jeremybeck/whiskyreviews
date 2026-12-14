@@ -42,7 +42,7 @@ def _compare(conn, run_id, previous):
         for unit_id in previous_units:
             row = conn.execute("""
                 SELECT d.reason, d.review_id, a.expression_id
-                FROM unit_disposition d LEFT JOIN review_assignment a USING (review_id)
+                FROM tasting_unit_disposition d LEFT JOIN review_assignment a USING (review_id)
                 WHERE d.run_id = ? AND d.unit_id = ?
             """, (run_id, unit_id)).fetchone()
             if row is None:
@@ -53,7 +53,7 @@ def _compare(conn, run_id, previous):
                 linked_reviews.add(row["review_id"])
                 outcomes["assigned_to_target" if row["expression_id"] == expression_id else "linked_other"] += 1
         current_count = conn.execute("""
-            SELECT count(*) FROM review_assignment a JOIN tasting_review r USING (review_id)
+            SELECT count(*) FROM review_assignment a JOIN active_tasting r USING (review_id)
             WHERE r.run_id = ? AND a.expression_id = ?
         """, (run_id, expression_id)).fetchone()[0]
         comparisons[expression_id] = {
@@ -66,14 +66,14 @@ def _compare(conn, run_id, previous):
 def _dedup_samples(conn, run_id, seed):
     collapsed = [dict(row) for row in conn.execute("""
         SELECT d.review_id, count(*) AS unit_count, u.product_label, p.permalink
-        FROM unit_disposition d JOIN tasting_review r USING (review_id)
+        FROM tasting_unit_disposition d JOIN active_tasting r USING (review_id)
         JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
         JOIN source_content c ON c.content_id = r.content_id JOIN source_post p USING (post_id)
         WHERE d.run_id = ? GROUP BY d.review_id HAVING count(*) > 1
     """, (run_id,))]
     retained = [dict(row) for row in conn.execute("""
         SELECT c.content_id, count(*) AS tasting_count, p.permalink
-        FROM tasting_review r JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
+        FROM active_tasting r JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
         WHERE r.run_id = ? GROUP BY c.content_id HAVING count(*) > 1
     """, (run_id,))]
     return {

@@ -133,7 +133,7 @@ def preview_legacy_expansion(conn: sqlite3.Connection, run_id: str, legacy_recor
     for row in conn.execute("""
         SELECT r.review_id, r.content_id, r.reviewer, c.post_id, c.text, c.revision_hash, p.permalink,
                u.unit_id, u.product_label, u.sections, u.raw_claims
-        FROM tasting_review r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+        FROM active_tasting r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
         JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
         LEFT JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ? AND a.review_id IS NULL ORDER BY r.review_id

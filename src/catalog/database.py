@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 from collections.abc import Iterator
 
-MIGRATIONS = tuple(Path(__file__).with_name(name) for name in ("schema_v1.sql", "schema_v2.sql", "schema_v3.sql", "schema_v4.sql", "schema_v5.sql", "schema_v6.sql", "schema_v7.sql", "schema_v8.sql"))
+MIGRATIONS = tuple(Path(__file__).with_name(f"schema_v{version}.sql") for version in range(1, 10))
 
 
 def connect(path: Path, *, read_only: bool = False) -> sqlite3.Connection:
@@ -12,6 +12,14 @@ def connect(path: Path, *, read_only: bool = False) -> sqlite3.Connection:
     connection = sqlite3.connect(database, uri=read_only, isolation_level=None)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    if read_only and connection.execute("PRAGMA user_version").fetchone()[0] == 8:
+        # Previous publications remain inspectable without modifying the backup.
+        connection.executescript("""
+            CREATE TEMP TABLE review_redirect (source_id TEXT, target_id TEXT, evidence TEXT);
+            CREATE TEMP VIEW active_tasting AS SELECT * FROM tasting_review;
+            CREATE TEMP VIEW tasting_unit_disposition AS
+                SELECT *, review_id AS original_review_id FROM unit_disposition;
+        """)
     return connection
 
 

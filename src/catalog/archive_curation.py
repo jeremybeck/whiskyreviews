@@ -61,7 +61,7 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
     for row in conn.execute("""
         SELECT r.review_id, r.reviewer, r.content_id, c.revision_hash, c.text, p.permalink,
                u.product_label, u.unit_id, u.sections, u.raw_claims
-        FROM tasting_review r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+        FROM active_tasting r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
         JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
         LEFT JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ? AND a.review_id IS NULL ORDER BY r.review_id

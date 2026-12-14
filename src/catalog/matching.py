@@ -153,7 +153,7 @@ def preview_catalog(conn: sqlite3.Connection, run_id: str) -> dict:
                      WhiskeyIdentityFacts.model_validate(loads(row["raw_claims"])["identities"][0]["facts"]))
         for row in conn.execute("""
             SELECT r.review_id, u.unit_id, u.raw_claims, u.product_label, p.permalink
-            FROM tasting_review r
+            FROM active_tasting r
             JOIN extraction_unit u ON r.selected_unit_id = u.unit_id
             JOIN source_content s ON r.content_id = s.content_id
             JOIN source_post p ON s.post_id = p.post_id

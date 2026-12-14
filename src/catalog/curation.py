@@ -69,7 +69,7 @@ def propose_core_actions(conn: sqlite3.Connection, run_id: str, products: list[C
     approvals = []
     for row in conn.execute("""
         SELECT r.review_id, u.unit_id, u.product_label, u.raw_claims, u.sections, c.title, c.text, c.locator
-        FROM tasting_review r JOIN source_content c USING (content_id)
+        FROM active_tasting r JOIN source_content c USING (content_id)
         JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
         LEFT JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ? AND a.review_id IS NULL ORDER BY r.review_id
@@ -115,7 +115,7 @@ def preview_legacy_crosswalk(conn: sqlite3.Connection, run_id: str) -> dict:
     evidence = defaultdict(lambda: defaultdict(set))
     for row in conn.execute("""
         SELECT r.review_id, a.expression_id, u.raw_claims
-        FROM tasting_review r JOIN review_assignment a USING (review_id)
+        FROM active_tasting r JOIN review_assignment a USING (review_id)
         JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
         WHERE r.run_id = ?
     """, (run_id,)):
@@ -294,7 +294,7 @@ def discover_heading_expressions(conn: sqlite3.Connection, run_id: str, *, limit
     for row in conn.execute("""
         SELECT r.review_id, r.reviewer, c.post_id, p.permalink, c.text, c.revision_hash,
                u.unit_id, u.product_label, u.sections, u.raw_claims
-        FROM tasting_review r JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
+        FROM active_tasting r JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
         JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
         LEFT JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ? AND a.review_id IS NULL ORDER BY r.review_id

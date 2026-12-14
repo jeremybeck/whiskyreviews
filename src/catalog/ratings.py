@@ -9,7 +9,7 @@ from bson.json_util import loads
 
 from .database import transaction
 from .matching import expression_key
-from .reviews import _numbered_key, _STRENGTH_SUFFIX, normalize_label
+from .reviews import _numbered_key, declared_strength, normalize_label
 
 RATING_RULE_VERSION = "archive-rating-v3"
 _NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?)"
@@ -70,16 +70,11 @@ class RatingClaim:
     reason: str | None = None
 
 
-def _declared_strength(label: str) -> Decimal | None:
-    match = _STRENGTH_SUFFIX.search(label)
-    return Decimal(match["abv"].replace(",", ".")) if match else None
-
-
 def attribute_score(score: ArchiveScore, product: str, candidates: list[ReviewTarget]) -> RatingClaim:
     product = product or ""
     key = expression_key(product)
     numbered_key = _numbered_key(product)
-    strength = _declared_strength(product)
+    strength = declared_strength(product)
     matches = []
     conflicting_strength = False
     for target in candidates:
@@ -93,7 +88,7 @@ def attribute_score(score: ArchiveScore, product: str, candidates: list[ReviewTa
         elif numbered_match:
             method = "numbered_product_label"
         if method:
-            target_strength = _declared_strength(label)
+            target_strength = declared_strength(label)
             if strength is not None and target_strength is not None and strength != target_strength:
                 conflicting_strength = True
             else:
@@ -171,7 +166,7 @@ def materialize_ratings(conn: sqlite3.Connection, run_id: str) -> dict[str, int]
         for row in conn.execute("""
             SELECT r.review_id, r.content_id, r.reviewer, a.expression_id,
                    e.display_name, a.release_id, u.product_label, u.sections, c.text
-            FROM tasting_review r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+            FROM active_tasting r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
             JOIN source_content c USING (content_id)
             LEFT JOIN review_assignment a USING (review_id)
             LEFT JOIN expression e ON e.expression_id = a.expression_id

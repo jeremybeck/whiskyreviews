@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v13.json \
-  --labels data/catalog_reports/precision-labels-v13.json \
+  --journal data/catalog_reports/collection-decisions-v15.json \
+  --labels data/catalog_reports/precision-labels-v15.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -242,3 +242,9 @@ python3 scripts/preview_archive_whiskey_assignments.py --output data/catalog_rep
 The v13 journal records 52 reviewed definitions, six aliases and 447 additional expression assignments. The reviews have source offsets, revision hashes and archived row IDs in the proposal report. The assignments carry no release ID. The seeded audit retains 182 previously checked matches and adds 17 checked against the captured tasting text. One first comment remains inconclusive and independent verification is still open.
 
 The v3 rating rule compares archival labels with normalized numbered headings and declared strength suffixes within the same source and reviewer. It preserves edition and bottler words, checks contradictory declared strengths, and requires a unique tasting across both the original and normalized labels. The v14 preview recovered 58 supported scores. Six previously accepted scores returned to the review queue after uncovering two overlapping tasting records for each label. The underlying extraction units and review IDs remain available for deduplication review.
+
+### Reviewed tasting duplicates
+
+Preview an action with `kind: merge_reviews`, the `source_id` to retire, the retained `target_id` and a description of the shared tasting evidence. The action requires the same source revision and reviewer, compatible product facts and contained verified spans. Resolve contradictory product or release assignments before approval. Both original review records and their extraction units remain in the catalog. `review_redirect` records the approved relationship, and `tasting_unit_disposition` resolves each unit to its active tasting while retaining its original review ID. Expression lookup includes the supporting unit IDs. Rebuild ratings, sensory evidence and profiles together after a decision.
+
+The v15 journal records 34 reviewed duplicates, including the double contributions to Ardbeg 10 and Talisker 25. The overlap report retains 24 pairs for further review, including pairs with incompatible claims and one brief passage without enough tasting detail. A clean rebuild replays prior journals against the preserved physical review IDs before applying the redirects.

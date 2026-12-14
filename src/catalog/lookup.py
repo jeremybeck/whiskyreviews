@@ -46,7 +46,7 @@ def lookup_expression(conn: sqlite3.Connection, run_id: str, name_or_id: str) ->
     for row in conn.execute("""
         SELECT r.review_id, r.reviewer, p.permalink, r.content_id, c.locator, c.revision_hash,
                a.release_id, u.sections, u.product_label, u.unit_id, e.source_record_id
-        FROM tasting_review r JOIN review_assignment a USING (review_id)
+        FROM active_tasting r JOIN review_assignment a USING (review_id)
         JOIN source_content c ON c.content_id = r.content_id
         JOIN source_post p ON p.post_id = c.post_id
         JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
@@ -55,8 +55,14 @@ def lookup_expression(conn: sqlite3.Connection, run_id: str, name_or_id: str) ->
     """, (run_id, expression_id)):
         review = dict(row)
         review["sections"] = loads(review["sections"])
-        review.update(release=releases.get(row["release_id"]), ratings=[], observations=[])
+        review.update(release=releases.get(row["release_id"]), ratings=[], observations=[], supporting_unit_ids=[])
         reviews[row["review_id"]] = review
+    for row in conn.execute("""
+        SELECT d.review_id, d.unit_id FROM tasting_unit_disposition d
+        JOIN review_assignment a USING (review_id)
+        WHERE d.run_id = ? AND a.expression_id = ? ORDER BY d.unit_id
+    """, (run_id, expression_id)):
+        reviews[row["review_id"]]["supporting_unit_ids"].append(row["unit_id"])
     for row in conn.execute("""
         SELECT q.review_id, q.raw_score, q.normalized_score, q.scale_min, q.scale_max, q.scale_source,
                q.match_method, a.archive_id, a.original_link, a.review_date
@@ -68,7 +74,7 @@ def lookup_expression(conn: sqlite3.Connection, run_id: str, name_or_id: str) ->
     for row in conn.execute("""
         SELECT o.*, s.evidence_id, c.label FROM sensory_observation o
         JOIN sensory_record s USING (review_id)
-        JOIN tasting_review r USING (review_id)
+        JOIN active_tasting r USING (review_id)
         JOIN review_assignment a USING (review_id)
         JOIN sensory_concept c ON c.ontology_version = o.ontology_version AND c.concept_id = o.concept_id
         WHERE r.run_id = ? AND a.expression_id = ? ORDER BY o.review_id, o.observation_index

@@ -5,6 +5,8 @@ import pytest
 
 from src.catalog.build import build_catalog
 from src.catalog.database import connect
+from src.catalog.decisions import apply_decisions, preview_decisions, reverse_decision
+from src.catalog.lookup import lookup_expression, lookup_provisional
 from src.catalog.quality import validate_catalog
 
 
@@ -80,3 +82,52 @@ def test_dry_run_reports_validation_without_replacing_live_database(comparison_s
     assert preview["structural_checks_passed"] and preview["published"] is False
     assert output.stat().st_ino == old_stat.st_ino
     assert not output.with_suffix(".sqlite.previous").exists()
+
+
+def test_reviewed_tasting_duplicate_survives_rebuild_and_reversal(comparison_store, tmp_path):
+    fixture = comparison_store
+    duplicate = fixture.store.get("review_units", "extraction-2-1")
+    duplicate["product_label"] = "Review #2: Ash Reserve"
+    duplicate["source_sections"][0]["start"] -= 1
+    fixture.store.put("review_units", duplicate)
+    output = tmp_path / "catalog.sqlite"
+    journal = tmp_path / "journal.json"
+    args = (fixture.store, fixture.archive, fixture.run_id, output)
+    build_catalog(*args)
+    with closing(connect(output)) as db:
+        ids = dict(db.execute("""
+            SELECT u.product_label, r.review_id FROM tasting_review r
+            JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+        """))
+        source, target = ids["Ash Reserve"], ids["Review #2: Ash Reserve"]
+        def record(actions, operation):
+            return apply_decisions(db, journal, preview_decisions(db, actions),
+                                   operation_id=operation, reviewer="Fixture", reason="Verified source")
+
+        record([
+            {"kind": "add_expression", "expression_id": "ash", "display_name": "Ash Reserve"},
+            {"kind": "assign", "review_id": source, "expression_id": "ash", "release_id": None, "evidence": "Fixture"},
+        ], "seed")
+        with pytest.raises(ValueError, match="incompatible product"):
+            preview_decisions(db, [{"kind": "merge_reviews", "source_id": source, "target_id": ids["Oak 12"],
+                                    "evidence": "Wrong product"}])
+        outcome = record([{"kind": "merge_reviews", "source_id": source, "target_id": target,
+                           "evidence": "Same tasting, nested source spans"}], "deduplicate")
+        assert set(outcome["plan"]["review_hashes"]) == {source, target}
+
+    published = build_catalog(*args, journal=journal)
+    assert published["tastings"] == {"reviews": 4, "linked": 7, "redirected": 1}
+    assert build_catalog(*args, journal=journal, baseline=published, publish=False)["structural_checks_passed"]
+    with closing(connect(output)) as db:
+        result = lookup_expression(db, fixture.run_id, "ash")
+        review, = result["reviews"]
+        assert review["review_id"] == target
+        assert review["supporting_unit_ids"] == ["extraction-1-1", "extraction-2-1"]
+        assert not lookup_provisional(db, fixture.run_id, "Ash Reserve")["reviews"]
+        assert db.execute("SELECT target_id FROM review_redirect WHERE source_id = ?", (source,)).fetchone()[0] == target
+        reverse_decision(db, journal, "deduplicate", operation_id="undo", reviewer="Fixture", reason="Test reversal")
+    rebuilt = build_catalog(*args, journal=journal)
+    assert rebuilt["tastings"]["reviews"] == 5
+    with closing(connect(output, read_only=True)) as db:
+        result = lookup_expression(db, fixture.run_id, "ash")
+        assert [review["review_id"] for review in result["reviews"]] == [source]

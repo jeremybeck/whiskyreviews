@@ -71,7 +71,7 @@ def _collect(conn, run_id):
     for row in conn.execute("""
         SELECT a.expression_id, a.release_id, a.evidence, r.review_id, r.reviewer,
                r.selected_unit_id, r.matching_version, c.revision_hash
-        FROM tasting_review r JOIN review_assignment a USING (review_id)
+        FROM active_tasting r JOIN review_assignment a USING (review_id)
         JOIN source_content c USING (content_id)
         WHERE r.run_id = ?
     """, (run_id,)):
@@ -92,7 +92,7 @@ def _collect(conn, run_id):
             profile.ratings.append(row["normalized_score"])
             profile.source("rating", row)
     for row in conn.execute("""
-        SELECT s.* FROM sensory_record s JOIN tasting_review r USING (review_id)
+        SELECT s.* FROM sensory_record s JOIN active_tasting r USING (review_id)
         JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ?
     """, (run_id,)):
@@ -105,7 +105,7 @@ def _collect(conn, run_id):
     for row in conn.execute("""
         SELECT p.review_id, p.phase, s.ontology_version
         FROM sensory_phase p JOIN sensory_record s USING (review_id)
-        JOIN tasting_review r USING (review_id) JOIN review_assignment a USING (review_id)
+        JOIN active_tasting r USING (review_id) JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ?
     """, (run_id,)):
         if row["review_id"] in grouped:
@@ -117,7 +117,7 @@ def _collect(conn, run_id):
         "SELECT ontology_version, concept_id, parent_id FROM sensory_concept"
     )}
     for row in conn.execute("""
-        SELECT o.* FROM sensory_observation o JOIN tasting_review r USING (review_id)
+        SELECT o.* FROM sensory_observation o JOIN active_tasting r USING (review_id)
         JOIN review_assignment a USING (review_id)
         WHERE r.run_id = ?
     """, (run_id,)):
