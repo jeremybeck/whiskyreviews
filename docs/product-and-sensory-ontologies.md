@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v4.json \
-  --labels data/catalog_reports/precision-labels-v4.json \
+  --journal data/catalog_reports/collection-decisions-v8.json \
+  --labels data/catalog_reports/precision-labels-v8.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -197,3 +197,17 @@ Commit `cc90ebf` passed 158 tests with one skip from a clean Git archive. The ar
 A standalone rating fraction in a verified tasting section can substantiate a scale if its numerator matches the archival score. The parser keeps conflicting denominators pending and ignores inline fractions and dates. Build reports record the rating rule version and retain claim-level provenance.
 
 The v6 publication accepted 2,705 ratings, including 1,391 whose denominator appears on a standalone rating line. The v5 publication accepted 1,314 ratings. Lagavulin 16 now returns 104 reviews, 27 supported ratings and 1,254 tasting observations. The v6 database passed SQLite integrity checks with 121 expression profiles, 2,945 assigned tastings and 93 legacy ID links. The published logical hash is `54aadfb5a8973e71a8000e80cd750e72b0875f23f87ccbeac7d55262a4153835`.
+
+### Heading evidence and identified batches
+
+A read-only heading preview checks existing expression candidates for one exact product heading inside the selected review spans. A second recognized product heading, a conflicting bottler, or a contradictory extracted expression keeps the candidate pending. Discovery ranks potential definitions by distinct source posts and reviewers and shows the original headings. It leaves candidate approval to the decision journal.
+
+```bash
+python3 scripts/preview_heading_whiskey_assignments.py --output data/catalog_reports/heading-assignments-next.json
+python3 scripts/preview_heading_whiskey_assignments.py --discover 250 --output data/catalog_reports/heading-discovery-next.json
+python3 scripts/preview_heading_whiskey_assignments.py --batches --output data/catalog_reports/batch-preview-next.json
+```
+
+The v7 journal adds 68 curated definitions and 437 assignments. The v8 batch decisions identify 11 Aberlour A’Bunadh tastings from source headings that name the batch and agree with the extracted batch claim. They produce seven batch records with no inferred vintage, bottling date, or ABV. The lookup retains the release ID and includes the known batch fields for each linked tasting.
+
+The v8 seeded check uses 199 first-pass Codex labels. The remaining case is an anonymous reply with tasting text and no explicit bottle identification. Independent verification remains open.

@@ -200,3 +200,144 @@ def verify_legacy_crosswalk(conn: sqlite3.Connection, run_id: str, legacy_record
         else:
             verified.append({**proposal, "legacy_facts_hash": digest(facts)})
     return {"run_id": run_id, "verified": verified, "pending": pending}
+
+
+def propose_heading_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
+    """Find existing expressions explicitly named in a captured tasting heading."""
+    from .matching import preview_catalog
+    from .reviews import _numbered_headings, _numbered_key
+
+    preview = preview_catalog(conn, run_id)
+    candidates = [
+        (group["supported_candidate_ids"][0], group["expression_key"], review)
+        for group in preview["groups"] if group["action"] == "propose_expression_assignment"
+        for review in group["reviews"]
+    ]
+    producers_by_expression = defaultdict(set)
+    for row in conn.execute("""
+        SELECT ep.expression_id, p.display_name, a.alias
+        FROM expression_producer ep JOIN producer p USING(producer_id)
+        LEFT JOIN producer_alias a USING(producer_id)
+    """):
+        producers_by_expression[row["expression_id"]].update(
+            normalize_producer(item, "bottler") for item in (row["display_name"], row["alias"]) if item
+        )
+    approved = []
+    unresolved = []
+    known_by_content = {}
+    for expression_id, key, review in candidates:
+        unit = conn.execute("""
+            SELECT u.sections, c.text, c.revision_hash, c.content_id FROM extraction_unit u
+            JOIN extraction e USING (extraction_id)
+            JOIN source_content c USING (content_id) WHERE u.unit_id = ?
+        """, (review["unit_id"],)).fetchone()
+        if unit is None:
+            raise ValueError(f"Missing source unit {review['unit_id']!r}")
+        facts = review["facts"]
+        bottler = normalize_producer(facts["bottler"], "bottler")
+        claim = expression_key(facts["expression"] or "")
+        reason = None
+        if bottler and bottler not in producers_by_expression[expression_id]:
+            reason = "conflicting_bottler"
+        elif claim and not re.search(r"(?<!\w)" + re.escape(claim) + r"(?!\w)", key):
+            reason = "expression_claim_differs"
+        else:
+            spans = loads(unit["sections"])
+            headings = _numbered_headings(unit["text"])
+            in_span = [(offset, label) for offset, label in headings
+                       if any(span["start"] <= offset < span["end"] for span in spans)]
+            witnesses = [offset for offset, label in in_span if label == key]
+            content_id = unit["content_id"]
+            if content_id not in known_by_content:
+                known_by_content[content_id] = {
+                    _numbered_key(row["product_label"]) for row in conn.execute("""
+                    SELECT DISTINCT u.product_label FROM extraction_unit u JOIN extraction e USING (extraction_id)
+                    WHERE e.content_id = ?
+                    """, (content_id,))
+                }
+            competitors = {label for _, label in in_span if label != key and label in known_by_content[content_id]}
+            if len(witnesses) != 1 or sum(label == key for _, label in headings) != 1:
+                reason = "no_unique_product_heading"
+            elif competitors:
+                reason = "competing_product_heading"
+        record = {
+            "review_id": review["review_id"], "expression_id": expression_id, "unit_id": review["unit_id"],
+            "source_url": review["source_url"], "source_revision": unit["revision_hash"],
+            "input_hash": review["input_hash"],
+        }
+        if reason:
+            unresolved.append({**record, "reason": reason})
+        else:
+            approved.append({
+                **record, "heading_offset": witnesses[0],
+                "action": {"kind": "assign", "review_id": review["review_id"], "expression_id": expression_id,
+                           "release_id": None,
+                           "evidence": f"Unique exact product heading at offset {witnesses[0]} in captured unit {review['unit_id']}."},
+            })
+    return {"run_id": run_id, "catalog_hash": preview["catalog_hash"],
+            "proposals": approved, "pending": unresolved}
+
+
+def discover_heading_expressions(conn: sqlite3.Connection, run_id: str, *, limit: int = 100) -> dict:
+    """Rank potential new definitions by distinct source posts and reviewers."""
+    from .reviews import _numbered_headings, _numbered_key
+
+    if limit < 1:
+        raise ValueError("Limit must be positive")
+    if conn.execute("SELECT 1 FROM extraction_run WHERE run_id = ?", (run_id,)).fetchone() is None:
+        raise ValueError(f"Unknown staged run {run_id!r}")
+    curated = {expression_key(row[0]) for row in conn.execute("""
+        SELECT display_name FROM expression UNION SELECT alias FROM expression_alias
+    """)}
+    evidence = defaultdict(list)
+    producer_claims = defaultdict(set)
+    for row in conn.execute("""
+        SELECT r.review_id, r.reviewer, c.post_id, p.permalink, c.text, c.revision_hash,
+               u.unit_id, u.product_label, u.sections, u.raw_claims
+        FROM tasting_review r JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
+        JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+        LEFT JOIN review_assignment a USING (review_id)
+        WHERE r.run_id = ? AND a.review_id IS NULL ORDER BY r.review_id
+    """, (run_id,)):
+        key = _numbered_key(row["product_label"])
+        if not key or key in curated:
+            continue
+        facts = loads(row["raw_claims"])["identities"][0]["facts"]
+        distillery = facts.get("distillery")
+        expression = facts.get("expression")
+        if not distillery or not expression or facts.get("bottler") or facts.get("multiple_products"):
+            continue
+        compound = expression_key(f"{distillery} {expression}")
+        if compound != key:
+            continue
+        age = facts.get("age")
+        claim = (key, normalize_producer(distillery), age)
+        producer_claims[key].add(claim)
+        headings = _numbered_headings(row["text"])
+        matches = [offset for offset, label in headings if label == key]
+        if len(matches) != 1:
+            continue
+        spans = loads(row["sections"])
+        offset = matches[0]
+        if not any(span["start"] <= offset < span["end"] for span in spans):
+            continue
+        evidence[claim].append({
+            "review_id": row["review_id"], "reviewer": row["reviewer"], "source_post_id": row["post_id"],
+            "source_url": row["permalink"], "source_revision": row["revision_hash"], "unit_id": row["unit_id"],
+            "product_label": row["product_label"], "distiller_claim": distillery, "expression_claim": expression,
+            "heading": row["text"][offset:offset + 180].splitlines()[0],
+        })
+    groups = []
+    for claim, rows in evidence.items():
+        key, producer, age = claim
+        if len(producer_claims[key]) != 1:
+            continue
+        groups.append({
+            "normalized_label": key, "normalized_distiller": producer, "age": age,
+            "distinct_posts": len({row["source_post_id"] for row in rows}),
+            "distinct_reviewers": len({row["reviewer"] for row in rows}),
+            "tasting_count": len(rows), "tastings": rows,
+        })
+    groups.sort(key=lambda group: (-group["distinct_posts"], -group["distinct_reviewers"], group["normalized_label"]))
+    return {"run_id": run_id, "group_count": len(groups),
+            "tasting_count": sum(group["tasting_count"] for group in groups), "groups": groups[:limit]}

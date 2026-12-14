@@ -38,6 +38,10 @@ def lookup_expression(conn: sqlite3.Connection, run_id: str, name_or_id: str) ->
         raise ValueError(f"Unknown staged run {run_id!r}")
     expression_id = resolve_expression(conn, name_or_id)
     name = conn.execute("SELECT display_name FROM expression WHERE expression_id = ?", (expression_id,)).fetchone()[0]
+    releases = {row["release_id"]: dict(row) for row in conn.execute("""
+        SELECT release_id, display_name, batch, vintage_year, bottling_year, cask, abv
+        FROM whiskey_release WHERE expression_id = ?
+    """, (expression_id,))}
     reviews = {}
     for row in conn.execute("""
         SELECT r.review_id, r.reviewer, p.permalink, r.content_id, c.locator, c.revision_hash,
@@ -51,7 +55,7 @@ def lookup_expression(conn: sqlite3.Connection, run_id: str, name_or_id: str) ->
     """, (run_id, expression_id)):
         review = dict(row)
         review["sections"] = loads(review["sections"])
-        review.update(ratings=[], observations=[])
+        review.update(release=releases.get(row["release_id"]), ratings=[], observations=[])
         reviews[row["review_id"]] = review
     for row in conn.execute("""
         SELECT q.review_id, q.raw_score, q.normalized_score, q.scale_min, q.scale_max, q.scale_source,

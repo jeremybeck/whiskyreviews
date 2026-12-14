@@ -116,3 +116,42 @@ def test_unknown_distiller_requires_direct_source_and_does_not_invent_producer(c
         assert [a["kind"] for a in report["catalog_actions"]] == ["add_expression"]
         assert all("review span" in row["evidence"] for row in report["assignment_actions"])
         assert len(report["assignment_actions"]) == 3
+
+
+def test_exact_heading_is_required_to_assign_an_existing_expression(comparison_store, tmp_path):
+    from src.catalog.curation import discover_heading_expressions, propose_heading_assignments
+    from src.catalog.products import Expression, ProductCatalog
+
+    fixture = comparison_store
+    with closing(connect(tmp_path / "stage.sqlite")) as db:
+        migrate(db)
+        import_run(db, fixture.store, fixture.archive, fixture.run_id)
+        materialize_tastings(db, fixture.run_id)
+        row = db.execute("""
+            SELECT r.content_id, r.selected_unit_id, r.review_id
+            FROM tasting_review r JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+            WHERE u.product_label = 'Ash Reserve'
+        """).fetchone()
+        db.execute("UPDATE source_content SET text = '**Ash Reserve**\nNose: pear' WHERE content_id = ?",
+                   (row["content_id"],))
+        db.execute("""
+            UPDATE extraction_unit
+            SET sections = '[{"start":0,"end":25}]',
+                raw_claims = json_set(raw_claims, '$.identities[0].facts.distillery', 'Ash',
+                    '$.identities[0].facts.expression', 'Reserve')
+            WHERE unit_id = ?
+        """, (row["selected_unit_id"],))
+        discovery = discover_heading_expressions(db, fixture.run_id)
+        assert discovery["groups"][0]["normalized_label"] == "ash reserve"
+        assert discovery["groups"][0]["distinct_posts"] == 1
+        catalog = ProductCatalog(db)
+        catalog.add_producer("ash", "Ash")
+        catalog.add_expression(Expression("ash-reserve", "Ash Reserve"))
+        catalog.add_producer_role("ash-reserve", "ash", "distiller")
+        report = propose_heading_assignments(db, fixture.run_id)
+        assert [proposal["action"]["review_id"] for proposal in report["proposals"]] == [row["review_id"]]
+        db.execute("UPDATE source_content SET text = 'This reminds me of Ash Reserve' WHERE content_id = ?",
+                   (row["content_id"],))
+        report = propose_heading_assignments(db, fixture.run_id)
+        assert not report["proposals"]
+        assert report["pending"][0]["reason"] == "no_unique_product_heading"
