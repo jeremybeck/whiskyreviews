@@ -11,12 +11,33 @@ from .database import transaction
 from .matching import expression_key
 from .reviews import normalize_label
 
+RATING_RULE_VERSION = "archive-rating-v2"
 _NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?)"
 _SCORE = re.compile(rf"(?P<value>{_NUMBER})(?:\s*/\s*(?P<maximum>{_NUMBER}))?")
 _RANGE = re.compile(rf"(?P<minimum>{_NUMBER})\s*[-–]\s*(?P<maximum>{_NUMBER})")
 _LABELED_SCORE = re.compile(
     rf"\b(?:rating|score|grade|overall)\s*[:=]\s*({_NUMBER})\s*/\s*({_NUMBER})(?![\d./])", re.I
 )
+_EXPLICIT_RATING_LINE = re.compile(
+    rf"^[ \t]*(?:[-+>•][ \t]*)?(?:"
+    rf"(?:overall|final|total)(?:[ \t]+(?:score|rating|grade))?[ \t]*[:=–—-]?[ \t]*)?"
+    rf"({_NUMBER})[ \t]*/[ \t]*(10|20|50|100)[ \t]*[.!]?[ \t]*$", re.I | re.M
+)
+
+
+def _source_scales(sections: tuple[str, ...], score: Decimal) -> tuple[set[Decimal], str]:
+    # A bare fraction qualifies only as an entire line inside the verified
+    # tasting excerpt and only when its numerator repeats the archived score.
+    explicit = set()
+    lines = set()
+    for section in sections:
+        cleaned = re.sub(r"[*_]+", "", section)
+        explicit.update(Decimal(high) for points, high in _LABELED_SCORE.findall(cleaned)
+                        if Decimal(points) == score)
+        lines.update(Decimal(high) for points, high in _EXPLICIT_RATING_LINE.findall(cleaned)
+                     if Decimal(points) == score)
+    kind = "rating_in_verified_review_section" if explicit else "standalone_rating_in_verified_review_section"
+    return explicit | lines, kind
 
 
 @dataclass(frozen=True)
@@ -79,13 +100,10 @@ def attribute_score(score: ArchiveScore, product: str, candidates: list[ReviewTa
         maximum = declared_max
         scale_source = "archive_declared_scale"
     if maximum is None:
-        denominators = {
-            Decimal(high) for section in target.sections for points, high in _LABELED_SCORE.findall(re.sub(r"[*_]+", "", section))
-            if Decimal(points) == value
-        }
+        denominators, source_kind = _source_scales(target.sections, value)
         if len(denominators) == 1:
             maximum = denominators.pop()
-            scale_source = "rating_in_verified_review_section"
+            scale_source = source_kind
         elif denominators:
             return replace(claim, reason="conflicting_score_scale")
         else:

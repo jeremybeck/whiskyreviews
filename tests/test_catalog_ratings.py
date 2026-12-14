@@ -48,3 +48,22 @@ def test_rating_scale_survives_markdown_emphasis():
     assert result.status == "accepted"
     assert result.normalized_score == 87.5
     assert result.scale_source == "rating_in_verified_review_section"
+
+
+def test_standalone_rating_fraction_must_repeat_the_archive_score():
+    sections = ("**Nose**: honey and ash.\n\n**88/100**\n",)
+    tasting = ReviewTarget("review", ("oak 12",), (), sections)
+    rating = attribute_score(ArchiveScore("source", "88", None), "Oak 12", [tasting])
+    assert rating.normalized_score == 88
+    assert rating.scale_source == "standalone_rating_in_verified_review_section"
+    mismatched = attribute_score(ArchiveScore("source", "89", None), "Oak 12", [tasting])
+    assert mismatched.reason == "unknown_score_scale"
+
+
+def test_rating_lines_do_not_treat_dates_or_inline_ratios_as_scores():
+    candidate = ReviewTarget("review", ("oak 12",), (), ("2026/8/10\nMixed 8/10 of the bottle.\n",))
+    claim = attribute_score(ArchiveScore("source", "8", None), "Oak 12", [candidate])
+    assert claim.reason == "unknown_score_scale"
+    conflicted = ReviewTarget("review", ("oak 12",), (), ("Rating: 8/10\n8/100\n",))
+    claim = attribute_score(ArchiveScore("source", "8", None), "Oak 12", [conflicted])
+    assert claim.reason == "conflicting_score_scale"

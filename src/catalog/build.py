@@ -13,7 +13,7 @@ from .decisions import replay_decisions
 from .importer import import_run
 from .profiles import rebuild_profiles
 from .quality import validate_catalog
-from .ratings import materialize_ratings
+from .ratings import RATING_RULE_VERSION, materialize_ratings
 from .reviews import HEADING_MATCHING_VERSION, MATCHING_VERSION, NUMBERED_HEADING_VERSION, materialize_tastings
 from .sensory import materialize_sensory
 
@@ -93,6 +93,7 @@ def build_catalog(store, archive: Path, run_id: str, output: Path, *, journal: P
             return quality | {
                 "published": publish, "sqlite_schema_version": sqlite_schema_version,
                 "extraction_schema_version": initial["schema_version"], "ontology_version": initial["ontology_version"],
+                "rating_rule_version": RATING_RULE_VERSION,
                 "tasting_matching_versions": [MATCHING_VERSION, HEADING_MATCHING_VERSION, NUMBERED_HEADING_VERSION],
                 "source_collections": initial["collection_hashes"], "archive_hash": archive_hash,
                 "journal_hash": journal_hash, "import_counts": imported.counts, "import_rejects": imported.rejects,

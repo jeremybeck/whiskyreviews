@@ -118,7 +118,7 @@ Linear's connector required reauthentication, and the desktop renderer stopped l
 
 The decision journal is the source of truth for catalog edits. Each approved batch records the reviewer, reason, affected rows, source fingerprints and the before and after state hashes. The reviewed preview must still match when applying it. Reapply with the same operation ID to recover from an interrupted command. Reverse later batches before reversing an older batch. Keep the journal with the source backup.
 
-The working journal for the initial import is `data/catalog_reports/collection-decisions.json`. It contains the reviewed actions from `catalog/seed_actions.json` plus 314 assignments. The assignments require an exact normalized expression label and compatible producer. The three age-stated expressions also require the stated age. The journal records Codex as the reviewer for those seed decisions. A separate seeded precision audit remains open.
+The historical journal for the initial import is `data/catalog_reports/collection-decisions.json`. It contains the reviewed actions from `catalog/seed_actions.json` plus 314 assignments. The assignments require an exact normalized expression label and compatible producer. The three age-stated expressions also require the stated age. The journal records Codex as the reviewer for those seed decisions. A separate seeded precision audit remains open.
 
 ```bash
 python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite preview catalog/seed_actions.json > /tmp/whiskey-decision-preview.json
@@ -126,7 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions.json \
+  --journal data/catalog_reports/collection-decisions-v4.json \
+  --labels data/catalog_reports/precision-labels-v4.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -135,7 +136,7 @@ python3 scripts/inspect_whiskey_quality.py \
   --output data/catalog_reports/benchmark-next.json
 ```
 
-Use fresh report paths. For a reproducibility check, add `--compare-report data/catalog_reports/quality-v1.json` when rebuilding from the same source and journal. When a publication replaces a valid database, the previous file is retained as `data/whisky_collection.sqlite.previous`. To roll back a publication, first verify the previous database with the inspection command using `--database data/whisky_collection.sqlite.previous`. Close any writable clients before replacing the current file with the verified copy.
+Use fresh report paths. For a reproducibility check, pass `--compare-report` with the report from a build that used the same code, source and journal. When a publication replaces a valid database, the previous file is retained as `data/whisky_collection.sqlite.previous`. To roll back a publication, first verify the previous database with the inspection command using `--database data/whisky_collection.sqlite.previous`. Close any writable clients before replacing the current file with the verified copy.
 
 ### First published collection
 
@@ -188,3 +189,11 @@ python3 scripts/preview_pending_whiskey_tastings.py --output data/catalog_report
 ```
 
 The queue lists exact source URLs, revision hashes, extraction IDs and bounded section previews. It groups shared-comment authorship conflicts and ranks groups by the number of clear units they affect.
+
+The numbered-heading pass accepts common comparison headings such as `REVIEW #62: Product Name` and a trailing declared ABV. It keeps product, edition and bottling words in the match. The full v5 build recovered 351 tastings and linked 1,258 additional extraction units without retiring existing review IDs. It retained 16,463 pending units across 3,231 groups. The latest match preview lists 708 candidates for already curated expressions. Those candidates still need source checks before assignment.
+
+Commit `cc90ebf` passed 158 tests with one skip from a clean Git archive. The archived source contains the implementation and tests. The working data, reports and backups remain local.
+
+A standalone rating fraction in a verified tasting section can substantiate a scale if its numerator matches the archival score. The parser keeps conflicting denominators pending and ignores inline fractions and dates. Build reports record the rating rule version and retain claim-level provenance.
+
+The v6 publication accepted 2,705 ratings, including 1,391 whose denominator appears on a standalone rating line. The v5 publication accepted 1,314 ratings. Lagavulin 16 now returns 104 reviews, 27 supported ratings and 1,254 tasting observations. The v6 database passed SQLite integrity checks with 121 expression profiles, 2,945 assigned tastings and 93 legacy ID links. The published logical hash is `54aadfb5a8973e71a8000e80cd750e72b0875f23f87ccbeac7d55262a4153835`.
