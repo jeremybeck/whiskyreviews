@@ -11,7 +11,7 @@ from .database import transaction
 from .matching import expression_key
 from .reviews import _numbered_key, declared_strength, normalize_label
 
-RATING_RULE_VERSION = "archive-rating-v3"
+RATING_RULE_VERSION = "archive-rating-v4"
 _NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?)"
 _SCORE = re.compile(rf"(?P<value>{_NUMBER})(?:\s*/\s*(?P<maximum>{_NUMBER}))?")
 _RANGE = re.compile(rf"(?P<minimum>{_NUMBER})\s*[-–]\s*(?P<maximum>{_NUMBER})")
@@ -38,6 +38,15 @@ def _source_scales(sections: tuple[str, ...], score: Decimal) -> tuple[set[Decim
                      if Decimal(points) == score)
     kind = "rating_in_verified_review_section" if explicit else "standalone_rating_in_verified_review_section"
     return explicit | lines, kind
+
+
+def _source_rating_fractions(sections: tuple[str, ...]) -> set[tuple[Decimal, Decimal]]:
+    fractions = set()
+    for section in sections:
+        cleaned = re.sub(r"[*_]+", "", section)
+        for points, maximum in _LABELED_SCORE.findall(cleaned) + _EXPLICIT_RATING_LINE.findall(cleaned):
+            fractions.add((Decimal(points), Decimal(maximum)))
+    return fractions
 
 
 @dataclass(frozen=True)
@@ -120,6 +129,9 @@ def attribute_score(score: ArchiveScore, product: str, candidates: list[ReviewTa
             return replace(claim, reason="conflicting_score_scale")
         maximum = declared_max
         scale_source = "archive_declared_scale"
+    source_fractions = _source_rating_fractions(target.sections)
+    if maximum is not None and source_fractions and source_fractions != {(value, maximum)}:
+        return replace(claim, reason="conflicting_rating_evidence")
     if maximum is None:
         denominators, source_kind = _source_scales(target.sections, value)
         if len(denominators) == 1:

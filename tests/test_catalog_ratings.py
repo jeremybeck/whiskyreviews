@@ -12,7 +12,8 @@ def test_scale_and_ambiguity_require_evidence():
     target = ReviewTarget("one", ("oak",), (), ("Rating: 4.5/5",))
     claim = attribute_score(ArchiveScore("a", "4.5", None), "Oak", [target])
     assert (claim.normalized_score, claim.scale_source) == (90, "rating_in_verified_review_section")
-    claim = attribute_score(ArchiveScore("a", "0", "0-10"), "Oak", [target])
+    claim = attribute_score(ArchiveScore("a", "0", "0-10"), "Oak",
+                            [ReviewTarget("one", ("oak",), (), ())])
     assert claim.normalized_score == 0
     claim = attribute_score(ArchiveScore("a", "91", None), "Oak", [target])
     assert claim.reason == "unknown_score_scale"
@@ -68,6 +69,15 @@ def test_rating_lines_do_not_treat_dates_or_inline_ratios_as_scores():
     conflicted = ReviewTarget("review", ("oak 12",), (), ("Rating: 8/10\n8/100\n",))
     claim = attribute_score(ArchiveScore("source", "8", None), "Oak 12", [conflicted])
     assert claim.reason == "conflicting_score_scale"
+
+
+def test_explicit_archive_scale_cannot_override_conflicting_review_score():
+    target = ReviewTarget("review", ("oak 12",), (), ("Rating: 80/100",))
+    claim = attribute_score(ArchiveScore("source", "90/100", None), "Oak 12", [target])
+    assert claim.status == "pending"
+    assert claim.reason == "conflicting_rating_evidence"
+    consistent = attribute_score(ArchiveScore("source", "80/100", None), "Oak 12", [target])
+    assert consistent.status == "accepted"
 
 
 def test_numbered_rating_match_preserves_edition_strength_and_retasting_disambiguation():
