@@ -139,6 +139,12 @@ def _apply_action(conn, action):
         catalog.add_release(Release(**values))
     elif kind == "assign":
         catalog.assign(Assignment(**values))
+    elif kind == "withdraw_assignment":
+        review_id = values["review_id"]
+        if not isinstance(values.get("evidence"), str) or not values["evidence"].strip():
+            raise ValueError("An assignment withdrawal requires reviewed evidence")
+        if conn.execute("DELETE FROM review_assignment WHERE review_id = ?", (review_id,)).rowcount != 1:
+            raise ValueError("No approved assignment to withdraw")
     elif kind == "correct_geography":
         if values["attribute"] not in {"country", "region"}:
             raise ValueError("Geographic corrections require country or region")
@@ -160,7 +166,7 @@ def _review_hashes(conn, actions):
     assignment_ids = set()
     merge_ids = set()
     for action in actions:
-        if action.get("kind") == "assign":
+        if action.get("kind") in {"assign", "withdraw_assignment"}:
             assignment_ids.add(action["review_id"])
         elif action.get("kind") == "merge_reviews":
             merge_ids.update((action["source_id"], action["target_id"]))

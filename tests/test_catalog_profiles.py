@@ -101,7 +101,7 @@ def test_sensory_migration_keeps_original_id_and_rejects_unmapped_evidence(compa
 
 
 def test_moving_review_invalidates_both_profiles_and_replays_reproducibly(comparison_store, tmp_path):
-    from src.catalog.decisions import apply_decisions, preview_decisions, replay_decisions
+    from src.catalog.decisions import apply_decisions, preview_decisions, replay_decisions, reverse_decision
 
     fixture = comparison_store
     journal = tmp_path / "decisions.json"
@@ -142,3 +142,22 @@ def test_moving_review_invalidates_both_profiles_and_replays_reproducibly(compar
         assert after["assignment_hash"] != before["assignment_hash"]
         assert after["taxonomy_hash"] == before["taxonomy_hash"]
         assert after["rule_hash"] == before["rule_hash"]
+
+        withdraw = [{"kind": "withdraw_assignment", "review_id": reviews[0], "evidence": "No source heading"}]
+        with pytest.raises(ValueError, match="requires reviewed evidence"):
+            preview_decisions(db, [withdraw[0] | {"evidence": ""}])
+        apply_decisions(db, journal, preview_decisions(db, withdraw), operation_id="withdraw",
+                        reviewer="Fixture", reason="Source does not identify the product")
+        assert lookup_expression(db, fixture.run_id, "ash")["profile"] is None
+        assert db.execute("SELECT 1 FROM tasting_review WHERE review_id = ?", (reviews[0],)).fetchone()
+        assert replay_decisions(fresh, journal) == 1
+        rebuild_profiles(db, fixture.run_id)
+        rebuild_profiles(fresh, fixture.run_id)
+        profile = lookup_expression(db, fixture.run_id, "ash")["profile"]
+        assert profile == lookup_expression(fresh, fixture.run_id, "ash")["profile"]
+        assert profile["review_count"] == 1
+        reverse_decision(db, journal, "withdraw", operation_id="restore", reviewer="Fixture", reason="Test reversal")
+        assert replay_decisions(fresh, journal) == 1
+        for connection in (db, fresh):
+            rebuild_profiles(connection, fixture.run_id)
+            assert lookup_expression(connection, fixture.run_id, "ash")["profile"]["review_count"] == 2
