@@ -193,6 +193,43 @@ def _annotated_headings(text: str) -> list[tuple[int, str]]:
     return result
 
 
+_METADATA_LINE = re.compile(
+    r"^(?:(?:abv|strength|proof|age|price|cost|region|country|origin|type|source|sample|colour|color)"
+    r"\s*[:=–—-]\s*\S.{0,100}|\d{1,2}(?:[.,]\d+)?\s*%\s*(?:ABV)?|"
+    r"nose|palate|taste|finish|appearance|[-–—=]{3,}|&nbsp;)$", re.I
+)
+_STRIP_MARKUP = str.maketrans("", "", "*_")
+
+
+def heading_witness(text: str, spans: list[dict], key: str, labels: set[str]) -> tuple[int, str] | None:
+    """Bind a uniquely named heading across formatting or labelled metadata."""
+    headings = set()
+    for offset, label in (*_numbered_headings(text), *_annotated_headings(text)):
+        if label in labels or label == key:
+            line_start = text.rfind("\n", 0, offset) + 1
+            headings.add((line_start, label))
+    matches = [offset for offset, label in headings if label == key]
+    if len(matches) != 1:
+        return None
+    anchor, = matches
+    line_end = text.find("\n", anchor)
+    end = len(text) if line_end == -1 else line_end
+    if any(label != key and any(span["start"] <= offset < span["end"] for span in spans)
+           for offset, label in headings):
+        return None
+    if any(span["start"] <= anchor < end <= span["end"] for span in spans):
+        return anchor, "annotated_heading"
+    start = min(span["start"] for span in spans)
+    if not 0 <= start - end <= 320 or any(anchor <= offset < start and label != key
+                                          for offset, label in headings):
+        return None
+    # The bridge must not contain tasting notes whose attribution is uncertain.
+    lines = [line.translate(_STRIP_MARKUP).strip(" \t>:") for line in text[end:start].splitlines()]
+    if all(not line or _METADATA_LINE.fullmatch(line) for line in lines):
+        return anchor, "adjacent_heading"
+    return None
+
+
 def validate_duplicate_tasting(conn: sqlite3.Connection, source_id: str, target_id: str) -> None:
     """Check a reviewed duplicate against both immutable physical tastings."""
     rows = conn.execute("""

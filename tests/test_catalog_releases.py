@@ -70,3 +70,20 @@ def test_batch_proposal_requires_source_heading_and_matching_batch_claim(compari
             WHERE unit_id = ?
         """, (len(conflicting), review["selected_unit_id"]))
         assert not propose_batch_releases(db, fixture.run_id)["proposals"]
+
+        adjacent = "**Ash Reserve Batch 14C27, 46% ABV**\n\n**Price:** $63\n\nNose: pear."
+        db.execute("UPDATE source_content SET text = ? WHERE content_id = ?", (adjacent, review["content_id"]))
+        db.execute("""
+            UPDATE extraction_unit SET product_label = 'Ash Reserve Batch 14C27',
+                sections = json_array(json_object('start', ?, 'end', ?)),
+                raw_claims = json_set(raw_claims, '$.identities[0].facts.batch', '14C27', '$.identities[0].facts.abv', 46)
+            WHERE unit_id = ?
+        """, (adjacent.index("Nose"), len(adjacent), review["selected_unit_id"]))
+        proposal, = propose_batch_releases(db, fixture.run_id)["proposals"]
+        assert proposal["batch"] == "14c27"
+        assert proposal["reviews"][0]["heading_method"] == "adjacent_heading"
+        db.execute("""
+            UPDATE extraction_unit SET raw_claims = json_set(raw_claims, '$.identities[0].facts.abv', 52)
+            WHERE unit_id = ?
+        """, (review["selected_unit_id"],))
+        assert not propose_batch_releases(db, fixture.run_id)["proposals"]

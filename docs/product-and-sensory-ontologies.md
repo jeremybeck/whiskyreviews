@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v21.json \
-  --labels data/catalog_reports/precision-labels-v21.json \
+  --journal data/catalog_reports/collection-decisions-v22.json \
+  --labels data/catalog_reports/precision-labels-v22.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -270,3 +270,5 @@ In the full archive, this rule recovered 157 tastings from 389 previously pendin
 The v21 archive preview can use an exact product heading just before the captured notes when the same revision and reviewer match an archival record. Only formatting and labelled metadata may intervene. A second tasting of the same product, competing headings or conflicting stated strengths leave the link pending. The journal adds 40 expression definitions and 219 assignments, including 101 supported by a heading immediately before the notes and seven by annotated headings within the verified spans.
 
 The read-only product match preview also ranks regional disagreements among provisional tastings by distinct review count. Each group retains the original extracted region, the registry suggestion and the contributing review IDs. The largest v21 groups include Highland Park and Talisker. The report preserves these disagreements without changing the underlying expression candidates.
+
+The v22 batch preview uses the same heading checks as the archive matcher. It accepts an explicit batch code on an annotated product heading inside the notes or immediately before them across formatting and labelled metadata. Alphanumeric codes such as `14C27` retain their full identity. A conflict between the new review, an existing release or its linked review claims keeps the proposal pending. The journal adds 13 releases and links 27 tastings. Two Aberlour A’Bunadh batch groups remain pending because the stated strengths disagree.

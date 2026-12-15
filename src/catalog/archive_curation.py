@@ -1,7 +1,6 @@
 """Review proposed expression links using preserved archival and captured text."""
 from collections import Counter, defaultdict
 from decimal import Decimal
-import re
 import sqlite3
 
 from bson.json_util import loads
@@ -9,45 +8,7 @@ from bson.json_util import loads
 from ..identity_rules import normalize_producer
 from .legacy_curation import _CASK_IDENTIFIER, _source_witness
 from .matching import CatalogProduct, catalog_products
-from .reviews import (_annotated_headings, _annotated_key, _annotated_strength, _numbered_headings,
-                      _numbered_key, normalize_label)
-
-_METADATA_LINE = re.compile(
-    r"^(?:(?:abv|strength|proof|age|price|cost|region|country|origin|type|source|sample|colour|color)"
-    r"\s*[:=–—-]\s*\S.{0,100}|\d{1,2}(?:[.,]\d+)?\s*%\s*(?:ABV)?|"
-    r"nose|palate|taste|finish|appearance|[-–—=]{3,}|&nbsp;)$", re.I
-)
-_STRIP_MARKUP = str.maketrans("", "", "*_")
-
-
-def _heading_bridge(text: str, spans: list[dict], key: str, labels: set[str]) -> tuple[int, str] | None:
-    """Bind a uniquely named heading across formatting or labelled metadata."""
-    headings = set()
-    for offset, label in (*_numbered_headings(text), *_annotated_headings(text)):
-        if label in labels or label == key:
-            line_start = text.rfind("\n", 0, offset) + 1
-            headings.add((line_start, label))
-    matches = [offset for offset, label in headings if label == key]
-    if len(matches) != 1:
-        return None
-    anchor, = matches
-    line_end = text.find("\n", anchor)
-    end = len(text) if line_end == -1 else line_end
-    if any(label != key and any(span["start"] <= offset < span["end"] for span in spans)
-           for offset, label in headings):
-        return None
-    if any(span["start"] <= anchor < end <= span["end"] for span in spans):
-        return anchor, "annotated_heading"
-    start = min(span["start"] for span in spans)
-    if not 0 <= start - end <= 320 or any(anchor <= offset < start and label != key
-                                          for offset, label in headings):
-        return None
-    # The bridge must not contain tasting notes whose attribution is uncertain.
-    lines = [line.translate(_STRIP_MARKUP).strip(" \t>:") for line in text[end:start].splitlines()]
-    if all(not line or _METADATA_LINE.fullmatch(line) for line in lines):
-        return anchor, "adjacent_heading"
-    return None
-
+from .reviews import _annotated_key, _annotated_strength, _numbered_key, heading_witness, normalize_label
 
 def _contradicts(product: CatalogProduct, facts: dict, crosswalk: str | None) -> bool:
     stated_age = facts.get("age_status")
@@ -132,7 +93,7 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
         spans = loads(row["sections"])
         labels = labels_by_content[row["content_id"]]
         offset = _source_witness(row["text"], spans, key, labels)
-        witness = (offset, "verified_product_anchor") if offset is not None else _heading_bridge(
+        witness = (offset, "verified_product_anchor") if offset is not None else heading_witness(
             row["text"], spans, _annotated_key(row["product_label"]), labels)
         if witness is None:
             pending["no_verified_product_anchor"] += 1

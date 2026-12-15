@@ -9,13 +9,14 @@ from ..durable_identity import digest
 from ..identity_rules import normalize_producer
 from .legacy_curation import _CASK_IDENTIFIER, _source_witness
 from .matching import expression_key
-from .reviews import _numbered_headings, _numbered_key
+from .reviews import _annotated_key, _annotated_strength, _numbered_key, heading_witness
 
-_BATCH_LABEL = re.compile(r"^(?P<product>.+) batch (?P<batch>[0-9]{1,5}[a-z]?)$")
-_BATCH_CLAIM = re.compile(r"^(?:batch )?(?P<batch>[0-9]{1,5}[a-z]?)$")
+_BATCH_CODE = r"[a-z]?[0-9][0-9a-z]{0,7}"
+_BATCH_LABEL = re.compile(rf"^(?P<product>.+) batch (?:no |number )?(?P<batch>{_BATCH_CODE})$")
+_BATCH_CLAIM = re.compile(rf"^(?:batch )?(?:no |number )?(?P<batch>{_BATCH_CODE})$")
 _BATCH_DECLARATION = re.compile(
-    r"^(?:bottled\s+[0-9]{1,2}/[0-9]{2,4}\s+)?batch\s*(?:no\.?\s*|#\s*)?:?\s*"
-    r"(?P<batch>[0-9]{1,5}[a-z]?)(?=\s*(?:$|[,;]|abv\b))", re.IGNORECASE
+    rf"^(?:bottled\s+[0-9]{{1,2}}/[0-9]{{2,4}}\s+)?batch\s*(?:no\.?\s*|number\s*)?#?\s*:?\s*"
+    rf"(?P<batch>{_BATCH_CODE})(?=\s*(?:$|[,;]|abv\b))", re.IGNORECASE
 )
 
 
@@ -51,9 +52,10 @@ def propose_batch_releases(conn: sqlite3.Connection, run_id: str) -> dict:
             normalize_producer(value) for value in (row["display_name"], row["alias"]) if value
         )
     groups = defaultdict(list)
+    content_labels = {}
     for row in conn.execute("""
         SELECT r.review_id, u.unit_id, u.product_label, u.raw_claims, u.sections,
-               p.permalink, c.text, c.revision_hash, a.expression_id, a.release_id
+               p.permalink, c.content_id, c.text, c.revision_hash, a.expression_id
         FROM active_tasting r JOIN extraction_unit u ON r.selected_unit_id = u.unit_id
         JOIN source_content c USING (content_id) JOIN source_post p USING (post_id)
         LEFT JOIN review_assignment a USING (review_id)
@@ -61,7 +63,7 @@ def propose_batch_releases(conn: sqlite3.Connection, run_id: str) -> dict:
           AND json_type(u.raw_claims, '$.identities[0].facts.batch') = 'text'
         ORDER BY r.review_id
     """, (run_id,)):
-        key = _numbered_key(row["product_label"])
+        key = _annotated_key(row["product_label"])
         labeled = _BATCH_LABEL.fullmatch(key)
         options = products[labeled["product"] if labeled else key]
         if len(options) != 1:
@@ -86,21 +88,43 @@ def propose_batch_releases(conn: sqlite3.Connection, run_id: str) -> dict:
                 or re.search(r"\b(?:cask|barrel)\s+[0-9]", cask, re.IGNORECASE)
                 or declared - {batch["batch"]}):
             continue
-        if labeled:
-            headings = [offset for offset, label in _numbered_headings(row["text"]) if label == key]
-            if len(headings) != 1 or not any(span["start"] <= headings[0] < span["end"] for span in spans):
+        content_id = row["content_id"]
+        if content_id not in content_labels:
+            labels = {key for product in conn.execute("""
+                SELECT DISTINCT u.product_label FROM extraction_unit u
+                JOIN extraction e USING (extraction_id) WHERE e.content_id = ?
+            """, (content_id,)) for key in (_numbered_key(product["product_label"]),
+                                           _annotated_key(product["product_label"]))}
+            content_labels[content_id] = labels
+        labels = content_labels[content_id]
+        method = "verified_product_heading"
+        if not labeled and declared != {batch["batch"]}:
+            continue
+        offset = _source_witness(row["text"], spans, key, labels)
+        if offset is None:
+            witness = heading_witness(row["text"], spans, key, labels)
+            if witness is None:
                 continue
-            offset = headings[0]
-        else:
-            if declared != {batch["batch"]}:
-                continue
-            offset = _source_witness(row["text"], spans, key, products.keys())
-            if offset is None:
-                continue
+            offset, method = witness
+        heading_strength = _annotated_strength(row["text"][offset:].splitlines()[0])
+        claimed_strength = facts.get("abv")
+        if heading_strength is not None and claimed_strength is not None and float(heading_strength) != claimed_strength:
+            continue
         groups[expression_id, batch["batch"]].append({
             "review_id": row["review_id"], "unit_id": row["unit_id"], "source_url": row["permalink"],
-            "source_revision": row["revision_hash"], "heading_offset": offset, "claimed_abv": facts.get("abv"),
+            "source_revision": row["revision_hash"], "heading_offset": offset, "heading_method": method,
+            "claimed_abv": claimed_strength,
         })
+    linked_strengths = defaultdict(set)
+    for row in conn.execute("""
+        SELECT a.release_id, u.raw_claims FROM review_assignment a
+        JOIN active_tasting r USING (review_id) JOIN extraction_unit u ON u.unit_id = r.selected_unit_id
+        WHERE r.run_id = ? AND a.release_id IS NOT NULL
+    """, (run_id,)):
+        claims, = loads(row["raw_claims"])["identities"]
+        strength = claims["facts"].get("abv")
+        if strength is not None:
+            linked_strengths[row["release_id"]].add(strength)
     verified, conflicts = [], []
     for (expression_id, batch), reviews in sorted(groups.items()):
         existing = list(conn.execute("""
@@ -109,6 +133,8 @@ def propose_batch_releases(conn: sqlite3.Connection, run_id: str) -> dict:
         """, (expression_id, batch)))
         abvs = {review["claimed_abv"] for review in reviews if review["claimed_abv"] is not None}
         abvs.update(row["abv"] for row in existing if row["abv"] is not None)
+        for row in existing:
+            abvs.update(linked_strengths[row["release_id"]])
         if len(abvs) > 1 or len(existing) > 1:
             conflicts.append({"expression_id": expression_id, "batch": batch, "reviews": reviews,
                               "reason": "conflicting_batch_evidence"})
