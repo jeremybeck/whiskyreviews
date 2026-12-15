@@ -90,3 +90,28 @@ def test_numbered_headings_strip_only_heading_metadata():
     result = recover_heading_tastings([a, b, other], original, "run", numbered=True)
     assert [(row.unit_ids, row.version) for row in result.tastings] == [(("a", "b"), NUMBERED_HEADING_VERSION)]
     assert "c" in result.pending
+
+
+def test_annotated_heading_recovery_respects_product_strength_and_scope():
+    from src.catalog.reviews import ANNOTATED_HEADING_VERSION, recover_heading_tastings
+
+    text = "**Oak 12 Cask Strength, 55.1% ABV, $65**\nNose: smoke. Finish: long."
+    sample = Candidate("a", "post", "author", "Oak 12 Cask Strength", ((0, len(text)),),
+                       {"age": 12}, text=text)
+    repeat = replace(sample, unit_id="b", sections=((0, len(text) - 1),))
+    competing = replace(sample, unit_id="c", label="Oak 12")
+
+    def resolve(*rows):
+        return recover_heading_tastings(list(rows), resolve_tastings(list(rows), "run"), "run", annotated=True)
+
+    recovered, = resolve(sample, repeat, competing).tastings
+    assert recovered.unit_ids == ("a", "b")
+    assert recovered.version == ANNOTATED_HEADING_VERSION
+    divergent = resolve(sample, replace(repeat, label="Oak 12 Cask Strength - 52% ABV"), competing)
+    assert all(row.version != ANNOTATED_HEADING_VERSION for row in divergent.tastings)
+
+    unrelated = replace(sample, unit_id="d", reviewer="other", eligible_reason="unclear_attribution")
+    assert not resolve(sample, repeat, competing, unrelated).tastings
+
+    title_only = replace(sample, sections=((0, text.index("ABV")),))
+    assert not resolve(title_only, replace(title_only, unit_id="b"), replace(title_only, unit_id="c", label="Oak 12")).tastings

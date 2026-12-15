@@ -14,11 +14,20 @@ from .matching import expression_key
 MATCHING_VERSION = "source-span-v1"
 HEADING_MATCHING_VERSION = "source-heading-v1"
 NUMBERED_HEADING_VERSION = "source-heading-numbered-v1"
+ANNOTATED_HEADING_VERSION = "source-heading-annotated-v1"
 _REVIEW_PREFIX = re.compile(r"^review\s*#?\s*\d+\s*:\s*", re.IGNORECASE)
 _STRENGTH_SUFFIX = re.compile(r"\s+[-–—]\s+(?P<abv>\d{1,2}(?:[.,]\d+)?)\s*%(?:\s*ABV)?\s*$", re.IGNORECASE)
 _HASH_PREFIX = re.compile(r"^\s*#{1,6}\s*")
 _EMPHASIS = re.compile(r"^(?P<mark>\*{1,3}|_{1,3})(?P<name>.+?)(?P=mark)$")
 _MARKDOWN_HEADING = re.compile(r"^\s*(?:(?:#{1,6}\s+)(?P<heading>[^#]+?)\s*#*|(?P<mark>\*{1,3}|_{1,3})(?P<emphasis>.+?)(?P=mark))\s*$")
+_HEADING_EMPHASIS = re.compile(r"^(?P<mark>\*{1,3}|_{1,3})(?P<name>.+?)(?P=mark)(?P<rest>.*)$")
+_HEADING_METADATA = re.compile(
+    r"(?:\s*[,|;]\s*|\s+[-–—]\s+|\s+)"
+    r"(?:[~≈]?\s*(?P<abv>\d{1,2}(?:[.,]\d+)?)\s*%(?=\s*(?:ABV\b|[,);|*/]|$))|[$£€]\s*\d)", re.I
+)
+_TASTING_LINE = re.compile(
+    r"^[*_\s]*(?:(?:nose|palate|appearance|body)\b|\d{1,2}(?:[.,]\d+)?\s*%)", re.I
+)
 _DISCRIMINATORS = ("distillery", "bottler", "expression", "age", "age_status",
                    "batch", "vintage_year", "bottling_year", "cask", "abv")
 
@@ -143,6 +152,47 @@ def _numbered_headings(text: str) -> list[tuple[int, str]]:
     return results
 
 
+def _annotated_key(label: str) -> str:
+    prefix = _HEADING_METADATA.split(label, maxsplit=1)[0]
+    return _numbered_key(prefix.rstrip())
+
+
+def _annotated_strength(label: str) -> Decimal | None:
+    metadata = _HEADING_METADATA.search(label)
+    if metadata and metadata["abv"]:
+        return Decimal(metadata["abv"].replace(",", "."))
+    return None
+
+
+def _annotated_headings(text: str) -> list[tuple[int, str]]:
+    """Find exact section labels with adjacent strength or price notation."""
+    result = []
+    offsets = 0
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        raw = line.strip()
+        title = _HASH_PREFIX.sub("", raw, count=1)
+        emphasis = _HEADING_EMPHASIS.fullmatch(title)
+        if emphasis:
+            name, after = emphasis["name"], emphasis["rest"]
+            # A bold mention in prose can refer to another bottling.
+            if after.strip() and not _HEADING_METADATA.match(after):
+                offsets += len(line)
+                continue
+        elif (raw != title or _REVIEW_PREFIX.match(title)
+              or (index + 2 < len(lines) and not lines[index + 1].strip()
+                  and _TASTING_LINE.match(lines[index + 2]))):
+            name = title
+        else:
+            offsets += len(line)
+            continue
+        key = _annotated_key(name)
+        if key:
+            result.append((offsets + line.index(name), key))
+        offsets += len(line)
+    return result
+
+
 def validate_duplicate_tasting(conn: sqlite3.Connection, source_id: str, target_id: str) -> None:
     """Check a reviewed duplicate against both immutable physical tastings."""
     rows = conn.execute("""
@@ -173,18 +223,26 @@ def validate_duplicate_tasting(conn: sqlite3.Connection, source_id: str, target_
 
 
 def recover_heading_tastings(candidates: list[Candidate], result: Resolution, run_id: str, *,
-                             numbered: bool = False) -> Resolution:
+                             numbered: bool = False, annotated: bool = False) -> Resolution:
     """Resolve only pending units with a unique, source-written product heading."""
     recoverable = {"overlapping_product_spans", "conflicting_product_at_same_span"}
-    normalize_heading = _numbered_key if numbered else expression_key
-    find_headings = _numbered_headings if numbered else _headings
-    version = NUMBERED_HEADING_VERSION if numbered else HEADING_MATCHING_VERSION
+    if annotated:
+        normalize_heading, find_headings, version = _annotated_key, _annotated_headings, ANNOTATED_HEADING_VERSION
+    elif numbered:
+        normalize_heading, find_headings, version = _numbered_key, _numbered_headings, NUMBERED_HEADING_VERSION
+    else:
+        normalize_heading, find_headings, version = expression_key, _headings, HEADING_MATCHING_VERSION
     by_content = defaultdict(list)
+    reviewers = defaultdict(set)
     for row in candidates:
         by_content[row.content_id, row.reviewer].append(row)
+        if row.reviewer:
+            reviewers[row.content_id].add(row.reviewer)
     pending = dict(result.pending)
     tastings = list(result.tastings)
     for (content_id, reviewer), rows in sorted(by_content.items()):
+        if annotated and len(reviewers[content_id]) != 1:
+            continue
         if not any(pending.get(row.unit_id) in recoverable for row in rows):
             continue
         by_key = defaultdict(list)
@@ -195,6 +253,7 @@ def recover_heading_tastings(candidates: list[Candidate], result: Resolution, ru
         headings = [(offset, key) for offset, key in find_headings(rows[0].text) if key in by_key]
         counts = Counter(key for _, key in headings)
         accepted_spans = [span for row in rows if row.unit_id not in result.pending for span in row.sections]
+        proposed = []
         for offset, key in headings:
             if counts[key] != 1:
                 continue
@@ -213,10 +272,27 @@ def recover_heading_tastings(candidates: list[Candidate], result: Resolution, ru
                     matching.append(row)
             if not matching or _conflicts(matching, normalize_expression=True):
                 continue
+            if annotated:
+                source_line = rows[0].text[offset:].splitlines()[0]
+                end = offset + len(source_line.rstrip())
+                strengths = {
+                    strength for label in (source_line, *(row.label for row in matching))
+                    if (strength := _annotated_strength(label)) is not None
+                }
+                strengths.update(Decimal(str(row.facts["abv"])) for row in matching if row.facts.get("abv") is not None)
+                if len(strengths) > 1 or not all(any(start <= offset < end <= high for start, high in row.sections)
+                                                for row in matching):
+                    continue
             review_id = digest([version, run_id, content_id, reviewer, offset, key])
             ids = tuple(sorted(row.unit_id for row in matching))
-            tastings.append(Tasting(review_id, content_id, reviewer, ids, version, offset))
-            for unit_id in ids:
+            proposed.append((Tasting(review_id, content_id, reviewer, ids, version, offset),
+                             [span for row in matching for span in row.sections]))
+        for index, (tasting, spans) in enumerate(proposed):
+            if annotated and any(a < d and c < b for other, (_, other_spans) in enumerate(proposed)
+                                 if other != index for a, b in spans for c, d in other_spans):
+                continue
+            tastings.append(tasting)
+            for unit_id in tasting.unit_ids:
                 del pending[unit_id]
     return replace(result, tastings=tuple(tastings), pending=pending)
 
@@ -289,11 +365,14 @@ def materialize_tastings(conn: sqlite3.Connection, run_id: str, *, recover_headi
             result = recover_heading_tastings(candidates, result, run_id)
             result = recover_heading_tastings(candidates, result, run_id, numbered=True)
         result = quarantine_shared_source(candidates, result)
+        if recover_headings:
+            result = recover_heading_tastings(candidates, result, run_id, annotated=True)
         existing = {tuple(row) for row in conn.execute(
             "SELECT unit_id, review_id, disposition, reason FROM unit_disposition WHERE run_id = ?", (run_id,)
         )}
         dispositions = [
-            (unit_id, review.review_id, "linked", "verified_product_heading" if review.version in {HEADING_MATCHING_VERSION, NUMBERED_HEADING_VERSION}
+            (unit_id, review.review_id, "linked", "verified_product_heading" if review.version in {
+                HEADING_MATCHING_VERSION, NUMBERED_HEADING_VERSION, ANNOTATED_HEADING_VERSION}
              else "verified_source_span")
             for review in result.tastings for unit_id in review.unit_ids
         ] + [(unit_id, None, "pending", reason) for unit_id, reason in sorted(result.pending.items())]
