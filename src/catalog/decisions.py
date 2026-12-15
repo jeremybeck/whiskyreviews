@@ -151,8 +151,20 @@ def _apply_action(conn, action):
         conn.execute("DELETE FROM catalog_attribute WHERE expression_id = ? AND attribute = ?",
                      (values["expression_id"], values["attribute"]))
         catalog.add_attribute(**values)
-    elif kind == "merge":
+    elif kind == "merge_reviewed":
+        reviewed = values.pop("reviewed_review_ids")
+        if (not isinstance(reviewed, list) or any(not isinstance(item, str) for item in reviewed)
+                or len(reviewed) != len(set(reviewed))):
+            raise ValueError("Reviewed tasting IDs must be a list of distinct strings")
+        affected = {row[0] for row in conn.execute(
+            "SELECT review_id FROM review_assignment WHERE expression_id IN (?, ?)",
+            (values["source_id"], values["target_id"]),
+        )}
+        if set(reviewed) != affected:
+            raise ValueError("Reviewed tasting IDs must cover both expressions' assigned reviews")
         _merge(conn, **values)
+    elif kind == "merge":
+        raise ValueError("Use merge_reviewed with all assigned tasting IDs for new merges")
     elif kind == "merge_reviews":
         _merge_reviews(conn, **values)
     elif kind in {"add_producer", "add_producer_alias", "add_alias", "add_producer_role", "add_attribute", "link_legacy"}:
@@ -170,6 +182,12 @@ def _review_hashes(conn, actions):
             assignment_ids.add(action["review_id"])
         elif action.get("kind") == "merge_reviews":
             merge_ids.update((action["source_id"], action["target_id"]))
+        elif action.get("kind") == "merge_reviewed":
+            reviewed = action.get("reviewed_review_ids")
+            if (not isinstance(reviewed, list) or any(not isinstance(item, str) for item in reviewed)
+                    or len(reviewed) != len(set(reviewed))):
+                raise ValueError("Reviewed tasting IDs must be a list of distinct strings")
+            merge_ids.update(reviewed)
     for review_id in sorted(assignment_ids | merge_ids):
         row = conn.execute("""
             SELECT r.*, u.raw_claims, c.revision_hash FROM tasting_review r

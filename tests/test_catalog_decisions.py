@@ -6,6 +6,8 @@ import pytest
 
 from src.catalog import decisions
 from src.catalog.database import connect, migrate
+from src.catalog.importer import import_run
+from src.catalog.reviews import materialize_tastings
 
 
 def _record(conn, path, actions, operation_id):
@@ -27,7 +29,8 @@ def test_catalog_decisions_survive_rebuild_and_merge_rollback(tmp_path):
         ], "seed")
         assert decisions.apply_decisions(db, history, report["plan"], operation_id="seed",
                                          reviewer="Fixture", reason="Reviewed source") == report
-        _record(db, history, [{"kind": "merge", "source_id": "a", "target_id": "b"}], "merge")
+        _record(db, history, [{"kind": "merge_reviewed", "source_id": "a", "target_id": "b",
+                               "reviewed_review_ids": []}], "merge")
         assert db.execute("SELECT expression_id FROM whiskey_release").fetchone()[0] == "b"
         assert db.execute("SELECT expression_id FROM legacy_whiskey_crosswalk").fetchone()[0] == "b"
         assert decisions.replay_decisions(rebuilt, history) == 2
@@ -86,8 +89,48 @@ def test_merge_rejects_conflicting_release_facts(tmp_path):
             {"kind": "add_release", "release_id": "r2", "expression_id": "b", "batch": "11", "abv": 49},
         ], "seed")
         with pytest.raises(ValueError, match="conflicting facts"):
-            decisions.preview_decisions(db, [{"kind": "merge", "source_id": "a", "target_id": "b"}])
+            decisions.preview_decisions(db, [{"kind": "merge_reviewed", "source_id": "a", "target_id": "b",
+                                               "reviewed_review_ids": []}])
         assert db.execute("SELECT count(*) FROM expression_redirect").fetchone()[0] == 0
         assert [tuple(row) for row in db.execute(
             "SELECT release_id, expression_id FROM whiskey_release ORDER BY release_id"
         )] == [("r1", "a"), ("r2", "b")]
+
+
+def test_reviewed_expression_merge_binds_all_assigned_source_evidence(comparison_store, tmp_path):
+    fixture = comparison_store
+    journal = tmp_path / "decisions.json"
+    with closing(connect(tmp_path / "first.sqlite")) as db, closing(connect(tmp_path / "replay.sqlite")) as fresh:
+        for connection in (db, fresh):
+            migrate(connection)
+            import_run(connection, fixture.store, fixture.archive, fixture.run_id)
+            materialize_tastings(connection, fixture.run_id)
+        reviews = [row[0] for row in db.execute("SELECT review_id FROM tasting_review ORDER BY review_id LIMIT 2")]
+        seed = [
+            {"kind": "add_expression", "expression_id": "a", "display_name": "Oak"},
+            {"kind": "add_expression", "expression_id": "b", "display_name": "Oak variant"},
+            *({"kind": "assign", "review_id": review, "expression_id": expression,
+               "release_id": None, "evidence": "source"}
+              for review, expression in zip(reviews, ("a", "b"))),
+        ]
+        _record(db, journal, seed, "seed")
+        assert decisions.replay_decisions(fresh, journal) == 1
+        merge = {"kind": "merge_reviewed", "source_id": "a", "target_id": "b",
+                 "reviewed_review_ids": reviews}
+        with pytest.raises(ValueError, match="cover both expressions"):
+            decisions.preview_decisions(db, [merge | {"reviewed_review_ids": reviews[:1]}])
+        preview = decisions.preview_decisions(db, [merge])
+        assert set(preview["review_hashes"]) == set(reviews)
+        unit = db.execute("SELECT selected_unit_id FROM tasting_review WHERE review_id = ?", (reviews[0],)).fetchone()[0]
+        original = db.execute("SELECT sections FROM extraction_unit WHERE unit_id = ?", (unit,)).fetchone()[0]
+        db.execute("UPDATE extraction_unit SET sections = '[]' WHERE unit_id = ?", (unit,))
+        with pytest.raises(ValueError, match="stale"):
+            decisions.apply_decisions(db, journal, preview, operation_id="merge", reviewer="Fixture", reason="Test")
+        db.execute("UPDATE extraction_unit SET sections = ? WHERE unit_id = ?", (original, unit))
+        decisions.apply_decisions(db, journal, preview, operation_id="merge", reviewer="Fixture", reason="Test")
+        fresh.execute("UPDATE extraction_unit SET sections = '[]' WHERE unit_id = ?", (unit,))
+        with pytest.raises(ValueError, match="evidence changed"):
+            decisions.replay_decisions(fresh, journal)
+        fresh.execute("UPDATE extraction_unit SET sections = ? WHERE unit_id = ?", (original, unit))
+        assert decisions.replay_decisions(fresh, journal) == 1
+        assert fresh.execute("SELECT count(*) FROM review_assignment WHERE expression_id = 'b'").fetchone()[0] == 2
