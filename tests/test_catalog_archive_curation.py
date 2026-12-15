@@ -37,8 +37,32 @@ def test_archive_curation_requires_local_product_anchor_and_matching_record(comp
         assert proposal["source_offset"] == text.index("Ash Reserve")
         assert db.execute("SELECT count(*) FROM review_assignment").fetchone()[0] == 0
 
+        labelled = "**Ash Reserve, 46% ABV**\n\n**Price:** $63\n\n**Nose:** pear."
+        for intervening, accepted in (("", True), ("**Oak 12**\n\n", False),
+                                     ("The other sample was rather bitter.\n\n", False)):
+            excerpt = labelled.replace("**Nose:**", intervening + "**Nose:**")
+            db.execute("UPDATE source_content SET text = ? WHERE content_id = ?", (excerpt, ash["content_id"]))
+            db.execute("UPDATE extraction_unit SET sections = ? WHERE unit_id = ?", (
+                json.dumps([{"start": excerpt.index("**Nose:**"), "end": len(excerpt)}]), ash["selected_unit_id"],
+            ))
+            proposals = preview_archive_assignments(db, fixture.run_id)["assignments"]
+            assert bool(proposals) is accepted
+            if accepted:
+                assert proposals[0]["reviews"][0]["anchor_method"] == "adjacent_heading"
+
+        db.execute("UPDATE source_content SET text = ? WHERE content_id = ?", (labelled, ash["content_id"]))
+        db.execute("""
+            UPDATE extraction_unit SET sections = ?, raw_claims = json_set(raw_claims, '$.identities[0].facts.abv', 52)
+            WHERE unit_id = ?
+        """, (json.dumps([{"start": labelled.index("**Nose:**"), "end": len(labelled)}]), ash["selected_unit_id"]))
+        assert not preview_archive_assignments(db, fixture.run_id)["assignments"]
+        db.execute("UPDATE extraction_unit SET raw_claims = json_remove(raw_claims, '$.identities[0].facts.abv') WHERE unit_id = ?",
+                   (ash["selected_unit_id"],))
+
         db.execute("UPDATE source_content SET text = 'Nose: pear. Better than Ash Reserve.' WHERE content_id = ?",
                    (ash["content_id"],))
+        db.execute("UPDATE extraction_unit SET sections = ? WHERE unit_id = ?",
+                   (json.dumps([{"start": 0, "end": len(text)}]), ash["selected_unit_id"]))
         assert not preview_archive_assignments(db, fixture.run_id)["assignments"]
         db.execute("UPDATE source_content SET text = ? WHERE content_id = ?", (text, ash["content_id"]))
         db.execute("UPDATE archive_record SET reviewer = 'other' WHERE archive_id = 'archive-2'")

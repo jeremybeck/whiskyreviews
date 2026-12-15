@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v20.json \
-  --labels data/catalog_reports/precision-labels-v20.json \
+  --journal data/catalog_reports/collection-decisions-v21.json \
+  --labels data/catalog_reports/precision-labels-v21.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -266,3 +266,5 @@ The v19 journal withdraws 16 historical assignments after source review found ge
 The v20 resolver recovers exact bottle headings that include strength or price, and standalone product labels followed by tasting evidence. It requires the full heading within the verified spans and retains distinctive product words. Competing headings, incompatible strength claims, overlapping candidates and multi-reviewer source disputes stay pending. Earlier tasting records keep their original review IDs.
 
 In the full archive, this rule recovered 157 tastings from 389 previously pending extraction units. The v20 journal assigns 62 of these tastings to approved expressions, including 17 new definitions. The other 95 are available as provisional tastings.
+
+The v21 archive preview can use an exact product heading just before the captured notes when the same revision and reviewer match an archival record. Only formatting and labelled metadata may intervene. A second tasting of the same product, competing headings or conflicting stated strengths leave the link pending. The journal adds 40 expression definitions and 219 assignments, including 101 supported by a heading immediately before the notes and seven by annotated headings within the verified spans.
