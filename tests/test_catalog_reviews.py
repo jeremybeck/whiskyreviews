@@ -115,3 +115,28 @@ def test_annotated_heading_recovery_respects_product_strength_and_scope():
 
     title_only = replace(sample, sections=((0, text.index("ABV")),))
     assert not resolve(title_only, replace(title_only, unit_id="b"), replace(title_only, unit_id="c", label="Oak 12")).tastings
+
+
+def test_bulleted_tasting_recovery_requires_unique_complete_heading_and_compatible_evidence():
+    from src.catalog.reviews import BULLET_HEADING_VERSION, recover_heading_tastings
+
+    text = "* **Oak 12, 46%** : smoke and fruit.\n* **Ash 10** : spice and pears."
+    split = text.index("* **Ash")
+    oak = Candidate("a", "post", "author", "Oak 12, 46%", ((3, split),), {"abv": 46}, text=text)
+    repeat = replace(oak, unit_id="b", sections=((3, split - 1),))
+    other = replace(oak, unit_id="c", label="Ash 10")
+
+    def resolve(*rows):
+        return recover_heading_tastings(list(rows), resolve_tastings(list(rows), "run"), "run", bullet=True)
+
+    recovered, = resolve(oak, repeat, other).tastings
+    assert (recovered.unit_ids, recovered.version) == (("a", "b"), BULLET_HEADING_VERSION)
+    assert "c" in resolve(oak, repeat, other).pending
+    crossing = replace(repeat, sections=((3, len(text)),))
+    assert "b" in resolve(oak, crossing, other).pending
+    # Even a heading with no extraction candidate marks another tasting.
+    assert "b" in resolve(oak, crossing).pending
+    conflicting = replace(repeat, facts={"abv": 50})
+    assert not resolve(oak, conflicting, other).tastings
+    another_author = replace(oak, unit_id="d", reviewer="someone else", eligible_reason="unclear_attribution")
+    assert not resolve(oak, repeat, other, another_author).tastings

@@ -267,6 +267,8 @@ The v19 journal withdraws 16 historical assignments after source review found ge
 
 The v20 resolver recovers exact bottle headings that include strength or price, and standalone product labels followed by tasting evidence. It requires the full heading within the verified spans and retains distinctive product words. Competing headings, incompatible strength claims, overlapping candidates and multi-reviewer source disputes stay pending. Earlier tasting records keep their original review IDs.
 
+The bulleted-heading rule also recognizes source lines shaped like `* **Product, 46%** : tasting notes`. It requires a complete unique label within the captured span, compatible extracted facts and strength, one attributed reviewer, and no overlap with another tasting. Other bulleted product headings within a span prevent attribution even when they have no extraction candidate. The rule does not itself approve a product assignment.
+
 In the full archive, this rule recovered 157 tastings from 389 previously pending extraction units. The v20 journal assigns 62 of these tastings to approved expressions, including 17 new definitions. The other 95 are available as provisional tastings.
 
 The v21 archive preview can use an exact product heading just before the captured notes when the same revision and reviewer match an archival record. Only formatting and labelled metadata may intervene. A second tasting of the same product, competing headings or conflicting stated strengths leave the link pending. The journal adds 40 expression definitions and 219 assignments, including 101 supported by a heading immediately before the notes and seven by annotated headings within the verified spans.
