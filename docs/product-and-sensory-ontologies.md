@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v18.json \
-  --labels data/catalog_reports/precision-labels-v17.json \
+  --journal data/catalog_reports/collection-decisions-v19.json \
+  --labels data/catalog_reports/precision-labels-v19.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -258,3 +258,5 @@ The batch preview accepts an exact product heading with a separate batch declara
 The v17 journal adds 14 reviewed batch releases, linking one tasting to each release. The source can provide strength independently of the batch label. A batch identifier alone supplies no vintage or bottling year.
 
 The v18 journal preserves the 2013 barrel dump date in the Blanton's review evidence and leaves the release's bottling year unknown. It reuses the v17 expression audit because the correction changes only release metadata.
+
+The v19 journal withdraws 16 historical assignments after source review found general preferences, anecdotes or reactions in the anonymous captured replies. Use a `withdraw_assignment` decision with reviewed evidence to return a tasting to provisional lookup and invalidate its former expression profile. The action preserves the original source and has a replayable reversal. The seeded expression assessment uses first-pass Codex labels. Independent precision verification remains open.
