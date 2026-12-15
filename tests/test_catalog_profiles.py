@@ -61,6 +61,13 @@ def test_profiles_count_tastings_once_and_use_phase_denominator(comparison_store
         assert counts["peaty.smoky_burnt.smoke"]["phase_review_count"] == 2
         assert counts["peaty.smoky_burnt.smoke"]["mention_rate"] == 0.5
         assert sum(len(review["ratings"]) for review in result["reviews"]) == 1
+        materialize_ratings(db, fixture.run_id)
+        assert lookup_expression(db, fixture.run_id, "Oak 12")["profile"] is None
+        rebuild_profiles(db, fixture.run_id)
+        materialize_sensory(db, fixture.run_id)
+        assert lookup_expression(db, fixture.run_id, "Oak 12")["profile"] is None
+        rebuild_profiles(db, fixture.run_id)
+        assert lookup_expression(db, fixture.run_id, "Oak 12")["profile"] == summary
 
 
 def test_sensory_graph_disallows_cycles_and_conflicting_mappings(tmp_path):

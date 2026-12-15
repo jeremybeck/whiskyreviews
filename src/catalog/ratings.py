@@ -205,4 +205,9 @@ def materialize_ratings(conn: sqlite3.Connection, run_id: str) -> dict[str, int]
         conn.execute("DELETE FROM rating_claim WHERE run_id = ?", (run_id,))
         conn.executemany("INSERT INTO rating_claim VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          [(run_id, *astuple(claim)) for claim in reconciled])
+        conn.execute("""
+            INSERT OR IGNORE INTO dirty_expression
+            SELECT DISTINCT a.expression_id FROM review_assignment a
+            JOIN active_tasting r USING (review_id) WHERE r.run_id = ?
+        """, (run_id,))
         return dict(Counter(claim.status for claim in reconciled))

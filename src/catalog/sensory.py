@@ -148,4 +148,9 @@ def materialize_sensory(conn: sqlite3.Connection, run_id: str, *, target_version
                     continue
                 conn.execute("INSERT INTO sensory_observation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)
                 counts["observations"] += 1
+        conn.execute("""
+            INSERT OR IGNORE INTO dirty_expression
+            SELECT DISTINCT a.expression_id FROM review_assignment a
+            JOIN active_tasting r USING (review_id) WHERE r.run_id = ?
+        """, (run_id,))
     return dict(counts)
