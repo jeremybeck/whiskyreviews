@@ -4,7 +4,7 @@ from src.catalog.database import connect, migrate
 from src.catalog.decisions import apply_decisions, preview_decisions
 from src.catalog.importer import import_run
 from src.catalog.lookup import lookup_expression
-from src.catalog.products import Expression, ProductCatalog
+from src.catalog.products import Expression, ProductCatalog, Release
 from src.catalog.releases import propose_batch_releases
 from src.catalog.reviews import materialize_tastings
 
@@ -49,3 +49,24 @@ def test_batch_proposal_requires_source_heading_and_matching_batch_claim(compari
         result = lookup_expression(db, fixture.run_id, "Ash Reserve")
         assert result["reviews"][0]["release"]["batch"] == "7"
         assert result["reviews"][0]["release"]["abv"] is None
+
+        label = "**Ash Reserve**\nBottled 03/14 Batch #:0314B ABV: 53.7%\nNose: pear"
+        db.execute("DELETE FROM review_assignment")
+        db.execute("UPDATE source_content SET text = ? WHERE content_id = ?", (label, review["content_id"]))
+        db.execute("""
+            UPDATE extraction_unit SET product_label = 'Ash Reserve',
+                sections = json_array(json_object('start', 0, 'end', ?)),
+                raw_claims = json_set(raw_claims, '$.identities[0].facts.batch', '0314B')
+            WHERE unit_id = ?
+        """, (len(label), review["selected_unit_id"]))
+        catalog.add_release(Release("existing-0314b", "ash-reserve", batch="0314B"))
+        proposal, = propose_batch_releases(db, fixture.run_id)["proposals"]
+        assert proposal["batch"] == "0314b"
+        assert [action["release_id"] for action in proposal["actions"]] == ["existing-0314b"]
+        conflicting = label + "\n**Batch #1214E**"
+        db.execute("UPDATE source_content SET text = ? WHERE content_id = ?", (conflicting, review["content_id"]))
+        db.execute("""
+            UPDATE extraction_unit SET sections = json_array(json_object('start', 0, 'end', ?))
+            WHERE unit_id = ?
+        """, (len(conflicting), review["selected_unit_id"]))
+        assert not propose_batch_releases(db, fixture.run_id)["proposals"]

@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v15.json \
-  --labels data/catalog_reports/precision-labels-v15.json \
+  --journal data/catalog_reports/collection-decisions-v16.json \
+  --labels data/catalog_reports/precision-labels-v16.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -248,3 +248,9 @@ The v3 rating rule compares archival labels with normalized numbered headings an
 Preview an action with `kind: merge_reviews`, the `source_id` to retire, the retained `target_id` and a description of the shared tasting evidence. The action requires the same source revision and reviewer, compatible product facts and contained verified spans. Resolve contradictory product or release assignments before approval. Both original review records and their extraction units remain in the catalog. `review_redirect` records the approved relationship, and `tasting_unit_disposition` resolves each unit to its active tasting while retaining its original review ID. Expression lookup includes the supporting unit IDs. Rebuild ratings, sensory evidence and profiles together after a decision.
 
 The v15 journal records 34 reviewed duplicates, including the double contributions to Ardbeg 10 and Talisker 25. The overlap report retains 24 pairs for further review, including pairs with incompatible claims and one brief passage without enough tasting detail. A clean rebuild replays prior journals against the preserved physical review IDs before applying the redirects.
+
+### Additional catalog entries and batch evidence
+
+The v16 journal adds 53 expressions, ten aliases and 179 assigned tastings. It records Glenlivet 16 Nàdurra batches 1214E, 0314B and 0813Y and Blanton's Original Single Barrel 332. The journal carries the strengths stated in the source and includes a bottling year where the source supports it.
+
+The batch preview accepts an exact product heading with a separate batch declaration inside the verified tasting. The declaration and extracted batch claim must agree. Conflicting declarations stay pending, and existing releases are matched case-insensitively by batch within the expression.
