@@ -102,6 +102,16 @@ def _sample(conn, run_id, seed, limit):
 
 
 def _precision(sample, labels):
+    independent = False
+    reviewer = None
+    if "labels" in labels:
+        independent = labels.get("independent", False)
+        reviewer = labels.get("reviewer")
+        if type(independent) is not bool or (independent and (not isinstance(reviewer, str) or not reviewer.strip())):
+            raise ValueError("An independent precision audit requires a named reviewer")
+        labels = labels["labels"]
+        if not isinstance(labels, dict):
+            raise ValueError("Precision audit labels must be a mapping")
     ids = {row["review_id"] for row in sample}
     if not set(labels) <= ids or any(type(value) is not bool for value in labels.values()):
         raise ValueError("Precision labels must be booleans keyed by review IDs from the seeded sample")
@@ -116,8 +126,9 @@ def _precision(sample, labels):
         margin = z * sqrt(point * (1 - point) / count + z * z / (4 * count * count)) / divisor
         interval = [max(0, midpoint - margin), min(1, midpoint + margin)]
     return {"sample_size": len(sample), "labeled": count, "correct": correct, "errors": count - correct,
+            "independent": independent, "reviewer": reviewer,
             "point_estimate": point, "wilson_95": interval, "target": .98,
-            "target_met": (point >= .98) if count and count == len(sample) else None}
+            "target_met": (point >= .98) if independent and count and count == len(sample) else None}
 
 
 def validate_catalog(conn: sqlite3.Connection, run_id: str, *, seed: str = "whiskey-catalog-v1",
