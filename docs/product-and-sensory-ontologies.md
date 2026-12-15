@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v22.json \
-  --labels data/catalog_reports/precision-labels-v22.json \
+  --journal data/catalog_reports/collection-decisions-v24.json \
+  --labels data/catalog_reports/precision-labels-v24.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -137,6 +137,8 @@ python3 scripts/inspect_whiskey_quality.py \
 ```
 
 Use fresh report paths. For a reproducibility check, pass `--compare-report` with the report from a build that used the same code, source and journal. When a publication replaces a valid database, the previous file is retained as `data/whisky_collection.sqlite.previous`. To roll back a publication, first verify the previous database with the inspection command using `--database data/whisky_collection.sqlite.previous`. Close any writable clients before replacing the current file with the verified copy.
+
+For each sensory concept and phase, `mention_rate` divides the number of assigned reviews mentioning that concept (including descendants) by the number of assigned reviews describing that phase in the same ontology version. `overall_rate` uses the same numerator divided by all assigned reviews for the expression. Duplicate mentions within a review count once.
 
 ### First published collection
 

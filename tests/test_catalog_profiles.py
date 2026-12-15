@@ -60,6 +60,7 @@ def test_profiles_count_tastings_once_and_use_phase_denominator(comparison_store
         assert counts["peaty.smoky_burnt.smoke"]["direct_count"] == 1
         assert counts["peaty.smoky_burnt.smoke"]["phase_review_count"] == 2
         assert counts["peaty.smoky_burnt.smoke"]["mention_rate"] == 0.5
+        assert counts["peaty.smoky_burnt.smoke"]["overall_rate"] == pytest.approx(1 / 3)
         assert sum(len(review["ratings"]) for review in result["reviews"]) == 1
         materialize_ratings(db, fixture.run_id)
         assert lookup_expression(db, fixture.run_id, "Oak 12")["profile"] is None

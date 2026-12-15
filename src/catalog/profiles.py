@@ -9,7 +9,7 @@ from ..durable_identity import digest
 from .database import transaction
 from .ratings import RATING_RULE_VERSION
 
-PROFILE_RULE_VERSION = "expression-profile-v2"
+PROFILE_RULE_VERSION = "expression-profile-v3"
 
 
 
@@ -41,6 +41,9 @@ class Profile:
                 "ontology_version": version, "phase": phase, "concept_id": concept,
                 "direct_count": direct, "review_count": len(reviews), "phase_review_count": phase_reviews,
                 "direct_rate": direct / phase_reviews, "mention_rate": len(reviews) / phase_reviews,
+                # Keep the phase-specific numerator but include every assigned review,
+                # including those that do not describe this phase, in the denominator.
+                "overall_rate": len(reviews) / len(self.reviews),
             })
         return {
             "review_count": len(self.reviews), "distinct_reviewers": len(self.reviewers),
