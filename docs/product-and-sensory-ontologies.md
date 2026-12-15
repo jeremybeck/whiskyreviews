@@ -168,6 +168,8 @@ The first-pass seeded product review found explicit expression support for 198 o
 
 The local recovery archives under `data/catalog_backups/` have separate file counts, manifest hashes and archive hashes. Verification compared 286,564 extraction-store files and 31,012 raw-response files against their source contents and successfully restored and parsed a sample from each. These copies share the workspace filesystem. An isolated source snapshot passed the offline tests, but a checkout from Git still needs the working files tracked and committed.
 
+The v29 check compared the current source contents with those archive-verified manifests, confirmed stable file inventories and verified the compressed archive hashes. It also copied and hash-checked the v29 decision journal. Results are in `data/catalog_backups/verification-v29.json`. These remain same-filesystem copies; an independent off-device backup has not been verified.
+
 To check a new build without replacing the published collection, add `--dry-run`. Use `--compare-report` with a report for the corresponding decision journal to require a matching logical hash.
 
 The v3 lookup returns 104 Lagavulin 16 reviews, 13 accepted ratings and 1,254 sensory observations. Across the full collection, 1,234 rating claims have supported scales. Earlier builds recognized fewer scores because rating labels surrounded by Markdown emphasis were missed. The review benchmark records 100 Ardbeg 10 and 81 Glenfiddich 12 assignments after the stricter provenance checks.
