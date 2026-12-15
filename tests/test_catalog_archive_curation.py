@@ -73,3 +73,14 @@ def test_archive_curation_requires_local_product_anchor_and_matching_record(comp
             WHERE unit_id = ?
         """, (ash["selected_unit_id"],))
         assert not preview_archive_assignments(db, fixture.run_id)["assignments"]
+        report = preview_archive_assignments(db, fixture.run_id, include_batch_leads=True)
+        assert not report["assignments"]
+        lead, = report["batch_leads"][0]["reviews"]
+        assert lead["candidate_expression_id"] == "ash-reserve"
+        assert lead["identity_facts"]["batch"] == "42"
+        assert "action" not in lead
+        db.execute("""
+            UPDATE extraction_unit SET raw_claims = json_set(raw_claims, '$.identities[0].facts.bottler', 'Other')
+            WHERE unit_id = ?
+        """, (ash["selected_unit_id"],))
+        assert not preview_archive_assignments(db, fixture.run_id, include_batch_leads=True)["batch_leads"]

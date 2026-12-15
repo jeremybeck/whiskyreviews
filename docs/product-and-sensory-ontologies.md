@@ -241,7 +241,10 @@ Run the read-only proposal against a catalog with ratings materialized. It uses 
 
 ```bash
 python3 scripts/preview_archive_whiskey_assignments.py --output data/catalog_reports/archive-assignment-next.json
+python3 scripts/preview_archive_whiskey_assignments.py --include-batch-leads --output data/catalog_reports/archive-batch-leads-next.json
 ```
+
+The optional batch queue lists source-and-archive-backed leads separately from assignment proposals. It can show a candidate expression, but includes no executable assignment action: the batch, expression and any release still require review. Conflicting bottlers, vintage, bottling year, multiple-product claims and identified casks remain excluded from this queue.
 
 The v13 journal records 52 reviewed definitions, six aliases and 447 additional expression assignments. The reviews have source offsets, revision hashes and archived row IDs in the proposal report. The assignments carry no release ID. The seeded audit retains 182 previously checked matches and adds 17 checked against the captured tasting text. One first comment remains inconclusive and independent verification is still open.
 

@@ -27,7 +27,7 @@ def _contradicts(product: CatalogProduct, facts: dict, crosswalk: str | None) ->
                 and product.scope_producer_id not in matching))
 
 
-def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
+def preview_archive_assignments(conn: sqlite3.Connection, run_id: str, *, include_batch_leads: bool = False) -> dict:
     """Return read-only proposals for uniquely supported product labels.
 
     A rating claim here locates the archive row previously matched by source,
@@ -65,6 +65,7 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
     pending = Counter()
     assignments = defaultdict(list)
     discovery = defaultdict(list)
+    batch_leads = defaultdict(list)
     for row in conn.execute("""
         SELECT r.review_id, r.reviewer, r.content_id, c.revision_hash, c.text, p.permalink,
                u.product_label, u.unit_id, u.sections, u.raw_claims
@@ -86,7 +87,8 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
         facts = identity["facts"]
         cask = str(facts.get("cask") or "").strip()
         if (facts.get("multiple_products") or any(facts.get(field) for field in
-                ("bottler", "batch", "bottling_year", "vintage_year"))
+                ("bottler", "bottling_year", "vintage_year"))
+                or (facts.get("batch") and not include_batch_leads)
                 or cask[:1].isdigit() or _CASK_IDENTIFIER.search(cask)):
             pending["release_or_multiple_product_claim"] += 1
             continue
@@ -119,7 +121,7 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
         }
         products = options.get(key, ())
         if not products:
-            discovery[key].append(evidence)
+            (batch_leads if facts.get("batch") else discovery)[key].append(evidence)
             continue
         if len({product.expression_id for product in products}) != 1:
             pending["ambiguous_active_expression"] += 1
@@ -130,6 +132,9 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
             pending["conflicting_product_facts"] += 1
             continue
         expression_id = supported[0].expression_id
+        if facts.get("batch"):
+            batch_leads[key].append({**evidence, "candidate_expression_id": expression_id})
+            continue
         assignments[key].append({
             **evidence,
             "action": {
@@ -145,5 +150,8 @@ def preview_archive_assignments(conn: sqlite3.Connection, run_id: str) -> dict:
         return [{"normalized_label": key, "reviews": rows}
                 for key, rows in sorted(groups.items(), key=lambda item: (-len(item[1]), item[0]))]
 
-    return {"run_id": run_id, "assignments": ranked(assignments), "discovery": ranked(discovery),
-            "pending": dict(pending)}
+    result = {"run_id": run_id, "assignments": ranked(assignments), "discovery": ranked(discovery),
+              "pending": dict(pending)}
+    if include_batch_leads:
+        result["batch_leads"] = ranked(batch_leads)
+    return result
