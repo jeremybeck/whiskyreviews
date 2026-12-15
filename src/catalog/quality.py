@@ -43,6 +43,15 @@ def _find_problems(conn, run_id):
               ON d.review_id = r.review_id AND d.unit_id = r.selected_unit_id AND d.disposition = 'linked'
             WHERE r.run_id = ? AND d.unit_id IS NULL
         """,
+        "unit_source_mismatch": """
+            SELECT count(*) FROM unit_disposition d
+            JOIN extraction_unit u ON u.unit_id = d.unit_id
+            JOIN extraction e ON e.extraction_id = u.extraction_id
+            JOIN tasting_review r ON r.run_id = d.run_id AND r.review_id = d.review_id
+            WHERE d.run_id = ? AND d.disposition = 'linked'
+              AND (e.content_id <> r.content_id OR lower(trim(e.reviewer)) <> r.reviewer
+                   OR e.reviewer IS NULL)
+        """,
         "rating_source_mismatch": """
             SELECT count(*) FROM rating_claim q JOIN tasting_review r USING (review_id)
             JOIN archive_record a USING (archive_id)

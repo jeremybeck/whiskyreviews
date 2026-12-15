@@ -44,6 +44,26 @@ def test_interrupted_stage_does_not_publish(comparison_store, tmp_path, monkeypa
     assert output.read_bytes() == original
 
 
+def test_validator_rejects_unit_linked_to_another_source(comparison_store, tmp_path):
+    fixture = comparison_store
+    output = tmp_path / "catalog.sqlite"
+    build_catalog(fixture.store, fixture.archive, fixture.run_id, output)
+    with closing(connect(output)) as db:
+        unit, review = db.execute("""
+            SELECT d.unit_id, other.review_id
+            FROM unit_disposition d
+            JOIN extraction_unit u ON u.unit_id = d.unit_id
+            JOIN extraction e ON e.extraction_id = u.extraction_id
+            JOIN tasting_review other ON other.content_id <> e.content_id
+            WHERE d.disposition = 'linked' LIMIT 1
+        """).fetchone()
+        db.execute("UPDATE unit_disposition SET review_id = ? WHERE run_id = ? AND unit_id = ?",
+                   (review, fixture.run_id, unit))
+        result = validate_catalog(db, fixture.run_id)
+        assert not result["structural_checks_passed"]
+        assert result["problems"]["unit_source_mismatch"] == 1
+
+
 def test_concurrent_build_and_changed_archive_keep_publication(comparison_store, tmp_path, monkeypatch):
     import fcntl
     from src.catalog import build
