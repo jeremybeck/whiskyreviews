@@ -126,7 +126,7 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v29.json \
+  --journal data/catalog_reports/collection-decisions-v30.json \
   --labels data/catalog_reports/precision-labels-v27.json \
   --report data/catalog_reports/quality-next.json
 
@@ -289,6 +289,8 @@ The v28 journal merges duplicate BenRiach 10 Curiositas and 12 Heredotus Fumosus
 New expression merges use a `merge_reviewed` action with `source_id`, `target_id`, and `reviewed_review_ids` listing every review currently assigned to either expression. Preview rejects incomplete or duplicate lists and fingerprints each selected review's source revision, extracted claims, product label and sections. Apply and replay reject changed evidence. Historical `merge` actions remain replayable, but cannot be used for new previews.
 
 The v29 journal merges four further reviewed pairs: Wild Turkey Rare Breed with its 116.8-proof name, Glenmorangie Tùsail with its Private Edition name, Deanston Virgin Oak with its finish name, and BenRiach Birnie Moss with its intensely peated name. Their 34 assigned reviews were included in the evidence-bound preview, saved as `data/catalog_reports/merge-preview-v29.json`. Four older IDs remain redirects, with their names retained as aliases.
+
+The v30 journal assigns 15 reviewed batch-bearing tastings to existing expressions. Each captured tasting names the expression and batch, and the archive label corroborates the expression. The batch remains a source claim and no release is inferred. Three other leads remain pending because their selected passages did not clearly substantiate the extracted batch claim. The reviewed evidence is in `data/catalog_reports/reviewed-batch-expressions-v30.json`.
 
 The precision report accepts historical label maps as first-pass results. An independent review uses a JSON object with `labels`, `independent: true`, the named `reviewer`, and the `sample_hash` from the quality report. The hash binds the labels to the sampled assignments and evidence. A changed sample requires a new audit. The precision target remains undetermined until all sampled reviews have labels from an independent review. Earlier reports that show the target met based on first-pass labels should be interpreted as first-pass results.
 
