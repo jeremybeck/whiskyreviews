@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v16.json \
-  --labels data/catalog_reports/precision-labels-v16.json \
+  --journal data/catalog_reports/collection-decisions-v18.json \
+  --labels data/catalog_reports/precision-labels-v17.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -254,3 +254,7 @@ The v15 journal records 34 reviewed duplicates, including the double contributio
 The v16 journal adds 53 expressions, ten aliases and 179 assigned tastings. It records Glenlivet 16 Nàdurra batches 1214E, 0314B and 0813Y and Blanton's Original Single Barrel 332. The journal carries the strengths stated in the source and includes a bottling year where the source supports it.
 
 The batch preview accepts an exact product heading with a separate batch declaration inside the verified tasting. The declaration and extracted batch claim must agree. Conflicting declarations stay pending, and existing releases are matched case-insensitively by batch within the expression.
+
+The v17 journal adds 14 reviewed batch releases, linking one tasting to each release. The source can provide strength independently of the batch label. A batch identifier alone supplies no vintage or bottling year.
+
+The v18 journal preserves the 2013 barrel dump date in the Blanton's review evidence and leaves the release's bottling year unknown. It reuses the v17 expression audit because the correction changes only release metadata.
