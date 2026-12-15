@@ -126,8 +126,8 @@ python3 scripts/edit_whiskey_catalog.py --database /tmp/whiskey-staging.sqlite a
 
 python3 scripts/build_whiskey_catalog.py \
   --archive data/Reddit_Whisky_Network_Review_Archive_20190424_wuuid.csv \
-  --journal data/catalog_reports/collection-decisions-v24.json \
-  --labels data/catalog_reports/precision-labels-v24.json \
+  --journal data/catalog_reports/collection-decisions-v27.json \
+  --labels data/catalog_reports/precision-labels-v27.json \
   --report data/catalog_reports/quality-next.json
 
 python3 scripts/lookup_whiskey_catalog.py "Lagavulin 16"
@@ -276,6 +276,8 @@ The v21 archive preview can use an exact product heading just before the capture
 The read-only product match preview also ranks regional disagreements among provisional tastings by distinct review count. Each group retains the original extracted region, the registry suggestion and the contributing review IDs. The largest v21 groups include Highland Park and Talisker. The report preserves these disagreements without changing the underlying expression candidates.
 
 The v22 batch preview uses the same heading checks as the archive matcher. It accepts an explicit batch code on an annotated product heading inside the notes or immediately before them across formatting and labelled metadata. Alphanumeric codes such as `14C27` retain their full identity. A conflict between the new review, an existing release or its linked review claims keeps the proposal pending. The journal adds 13 releases and links 27 tastings. Two Aberlour A’Bunadh batch groups remain pending because the stated strengths disagree.
+
+The v27 journal adds ten named expressions and 20 tasting assignments whose captured headings and notes agree with their archived labels. The source review details are retained in `data/catalog_reports/reviewed-products-v27.json`. No release identity is inferred. The updated seeded audit retains 199 matching first-pass labels and adds one source-reviewed case; independent review remains open.
 
 The precision report accepts historical label maps as first-pass results. An independent review uses a JSON object with `labels`, `independent: true`, the named `reviewer`, and the `sample_hash` from the quality report. The hash binds the labels to the sampled assignments and evidence. A changed sample requires a new audit. The precision target remains undetermined until all sampled reviews have labels from an independent review. Earlier reports that show the target met based on first-pass labels should be interpreted as first-pass results.
 
