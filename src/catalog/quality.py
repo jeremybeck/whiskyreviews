@@ -104,11 +104,14 @@ def _sample(conn, run_id, seed, limit):
 def _precision(sample, labels):
     independent = False
     reviewer = None
+    sample_hash = digest(sample)
     if "labels" in labels:
         independent = labels.get("independent", False)
         reviewer = labels.get("reviewer")
         if type(independent) is not bool or (independent and (not isinstance(reviewer, str) or not reviewer.strip())):
             raise ValueError("An independent precision audit requires a named reviewer")
+        if independent and labels.get("sample_hash") != sample_hash:
+            raise ValueError("Independent precision audit sample hash does not match current evidence")
         labels = labels["labels"]
         if not isinstance(labels, dict):
             raise ValueError("Precision audit labels must be a mapping")
@@ -127,6 +130,7 @@ def _precision(sample, labels):
         interval = [max(0, midpoint - margin), min(1, midpoint + margin)]
     return {"sample_size": len(sample), "labeled": count, "correct": correct, "errors": count - correct,
             "independent": independent, "reviewer": reviewer,
+            "sample_hash": sample_hash,
             "point_estimate": point, "wilson_95": interval, "target": .98,
             "target_met": (point >= .98) if independent and count and count == len(sample) else None}
 

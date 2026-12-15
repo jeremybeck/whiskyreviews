@@ -35,8 +35,12 @@ def test_precision_gate_requires_identified_independent_audit():
 
     sample = [{"review_id": "one"}, {"review_id": "two"}]
     labels = {"one": True, "two": True}
+    sample_hash = _precision(sample, {})["sample_hash"]
     assert _precision(sample, labels)["target_met"] is None
-    assert _precision(sample, {"labels": labels, "independent": True, "reviewer": "Reviewer"})["target_met"] is True
-    assert _precision(sample, {"labels": {"one": True}, "independent": True, "reviewer": "Reviewer"})["target_met"] is None
+    assert _precision(sample, {"labels": labels, "independent": True, "reviewer": "Reviewer", "sample_hash": sample_hash})["target_met"] is True
+    assert _precision(sample, {"labels": {"one": True}, "independent": True, "reviewer": "Reviewer", "sample_hash": sample_hash})["target_met"] is None
     with pytest.raises(ValueError, match="named reviewer"):
         _precision(sample, {"labels": labels, "independent": True})
+    with pytest.raises(ValueError, match="sample hash"):
+        _precision([{"review_id": "one", "expression_id": "changed"}, sample[1]],
+                   {"labels": labels, "independent": True, "reviewer": "Reviewer", "sample_hash": sample_hash})
