@@ -64,6 +64,7 @@ def preview_matches(claims: list[ProductClaim], products: list[CatalogProduct]) 
     for product in products:
         index[expression_key(product.alias)].append(product)
     groups = {}
+    region_reviews = defaultdict(set)
     for claim in sorted(claims, key=lambda c: c.review_id):
         facts = claim.facts
         key = expression_key(claim.product_label)
@@ -91,6 +92,7 @@ def preview_matches(claims: list[ProductClaim], products: list[CatalogProduct]) 
         if region and facts.region and facts.region.value != region:
             geography = {"observed": facts.region.value, "suggested": region,
                          "source": SOURCE, "registry_version": REGISTRY_VERSION}
+            region_reviews[distillery, facts.region.value, region].add(claim.review_id)
         group_key = (action, key, leads, tuple(sorted(candidates)), facts.age_status, facts.age)
         group_id = digest([RULE_VERSION, group_key])
         group = groups.setdefault(group_id, {
@@ -106,10 +108,18 @@ def preview_matches(claims: list[ProductClaim], products: list[CatalogProduct]) 
         })
     for group in groups.values():
         group["review_count"] = len(group["reviews"])
+    region_conflicts = [
+        {"distillery": distillery, "observed": observed, "suggested": suggested,
+         "review_count": len(reviews), "review_ids": sorted(reviews), "source": SOURCE,
+         "registry_version": REGISTRY_VERSION}
+        for (distillery, observed, suggested), reviews in
+        sorted(region_reviews.items(), key=lambda entry: (-len(entry[1]), entry[0]))
+    ]
     return {
         "version": RULE_VERSION,
         "catalog_hash": digest(sorted((asdict(p) for p in products), key=digest)),
         "groups": sorted(groups.values(), key=lambda g: (-g["review_count"], g["proposal_id"])),
+        "region_conflicts": region_conflicts,
         "proposes_release_assignments": False,
     }
 
