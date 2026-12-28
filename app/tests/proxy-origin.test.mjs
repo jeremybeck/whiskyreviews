@@ -6,6 +6,8 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { parse } from "yaml";
 import { Pool } from "pg";
+import { encode } from "next-auth/jwt";
+import { syntheticCatalog } from "./support/catalog-fixture.ts";
 import { initialize } from "../src/lib/store.ts";
 import { importCatalog } from "../src/lib/catalog-import.ts";
 
@@ -73,13 +75,35 @@ test("production proxy origin: Google initiation and all error redirects", { tim
     assert.equal(response.status, 307);
     assert.equal(response.headers.get("location"), "/sign-in?state=" + state, "error redirects must stay relative to public origin");
   }
-  const source = {
-    bundleText: await readFile(new URL("./fixtures/catalog-bundle.fixture.json", import.meta.url), "utf8"),
-    ontologyText: await readFile(new URL("./fixtures/catalog-ontology.fixture.json", import.meta.url), "utf8"),
-  };
+  await fixturePool.query("INSERT INTO allowlist(email) VALUES ('invited@example.test')");
+  await fixturePool.query("INSERT INTO app_user(google_id,email,display_name) VALUES ('google-fixture','invited@example.test','Alex')");
+  const sessionCookie = "__Secure-authjs.session-token";
+  const sessionToken = await encode({ secret: env.AUTH_SECRET, salt: sessionCookie, token: { sub:"google-fixture",email:"invited@example.test",name:"Alex" } });
+  const member = { ...proxy, cookie: `${sessionCookie}=${sessionToken}` };
+  const anonymous = await fetch(base + "/whisky/fixture-expression-a", { headers:proxy,redirect:"manual" });
+  assert.equal(anonymous.status,307);assert.equal(anonymous.headers.get("location"),"/sign-in");
+  const emptyPage = await (await fetch(base+"/whisky/fixture-expression-a",{headers:member})).text();
+  assert.ok(emptyPage.includes("Catalog not loaded yet."));
+  const source = await syntheticCatalog();
   const imported = await importCatalog(fixturePool, source);
   const loaded = await fetch(base + "/api/health");
   assert.equal(loaded.status, 200); assert.equal((await loaded.json()).bundle_hash, imported.bundle_hash);
+  const rendered = await (await fetch(base + "/whisky/fixture-expression-a", {headers:member})).text();
+  assert.ok(rendered.includes("Synthetic Oak") && rendered.includes('data-total="12"') && rendered.includes('data-count="8"'));
+  assert.equal((rendered.match(/class="tasting-row"/g) ?? []).length,10);
+  assert.ok(rendered.includes("More tastings"));
+  const more = await (await fetch(base + "/whisky/fixture-expression-a?after=fixture-review-009", {headers:member})).text();
+  assert.equal((more.match(/class="tasting-row"/g) ?? []).length,4);
+  const oldPage = await fetch(base + "/whisky/fixture-old-a", {headers:member,redirect:"manual"});
+  const oldBody = await oldPage.text();
+  assert.ok(oldPage.headers.get("location") === "/whisky/fixture-expression-a" || oldBody.includes("/whisky/fixture-expression-a"));
+  assert.ok((await (await fetch(base + "/whisky/unknown",{headers:member})).text()).includes("Whisky not found."));
+  await fixturePool.query("INSERT INTO catalog_redirect VALUES ('expression','fixture-cycle','fixture-old-a','synthetic-history')");
+  await fixturePool.query("UPDATE catalog_redirect SET target_id='fixture-cycle' WHERE source_id='fixture-old-a'");
+  assert.ok((await (await fetch(base + "/whisky/fixture-old-a",{headers:member})).text()).includes("Couldn’t load this whisky."));
+  await fixturePool.query("UPDATE catalog_expression SET name_key='lagavulin 16'");
+  const home = await (await fetch(base+"/",{headers:member})).text();
+  assert.ok(home.includes("Explore Lagavulin 16") && home.includes('/whisky/fixture-expression-a'));
   await fixturePool.query("UPDATE catalog_meta SET catalog_schema_version=99");
   const drifted = await fetch(base + "/api/health");
   assert.equal(drifted.status, 503); assert.equal((await drifted.json()).catalog, "schema_mismatch");

@@ -96,3 +96,48 @@
   --sidebar-border: oklch(1 0 0 / 11%);
   --sidebar-ring: oklch(0.65 0.11 60);
 }
+
+/* System theme uses the same palette as the explicit .dark theme. */
+@media(prefers-color-scheme:dark) { :root {
+  --background: oklch(0.17 0.012 50);
+  --foreground: oklch(0.94 0.012 80);
+  --card: oklch(0.21 0.014 50);
+  --card-foreground: oklch(0.94 0.012 80);
+  --popover: oklch(0.21 0.014 50);
+  --popover-foreground: oklch(0.94 0.012 80);
+  --primary: oklch(0.76 0.13 65);
+  --primary-foreground: oklch(0.18 0.02 50);
+  --secondary: oklch(0.26 0.016 50);
+  --secondary-foreground: oklch(0.94 0.012 80);
+  --muted: oklch(0.25 0.014 50);
+  --muted-foreground: oklch(0.73 0.02 70);
+  --accent: oklch(0.29 0.03 55);
+  --accent-foreground: oklch(0.94 0.012 80);
+  --destructive: oklch(0.7 0.17 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.65 0.11 60);
+  --chart-1: oklch(0.4 0.06 55);
+  --chart-2: oklch(0.52 0.09 58);
+  --chart-3: oklch(0.63 0.11 62);
+  --chart-4: oklch(0.73 0.12 68);
+  --chart-5: oklch(0.83 0.1 78);
+  --source-friend: oklch(0.76 0.13 65);
+  --source-reddit: oklch(0.74 0.05 245);
+  --flavor-fruity: oklch(0.7 0.16 25);
+  --flavor-floral: oklch(0.74 0.12 340);
+  --flavor-peaty: oklch(0.72 0.07 240);
+  --flavor-cereal: oklch(0.84 0.11 88);
+  --flavor-woody: oklch(0.66 0.08 55);
+  --flavor-feinty: oklch(0.72 0.08 135);
+  --flavor-spicy: oklch(0.75 0.14 50);
+  --flavor-sulphury: oklch(0.82 0.12 108);
+  --sidebar: oklch(0.2 0.013 50);
+  --sidebar-foreground: oklch(0.94 0.012 80);
+  --sidebar-primary: oklch(0.76 0.13 65);
+  --sidebar-primary-foreground: oklch(0.18 0.02 50);
+  --sidebar-accent: oklch(0.29 0.03 55);
+  --sidebar-accent-foreground: oklch(0.94 0.012 80);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.65 0.11 60);
+ } }
