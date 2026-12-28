@@ -1,51 +1,77 @@
 "use client";
-// Adapted from whisky design fingerprint.tsx/profile-bars.tsx at b8b14647bfe78a2f0b4beba3a9ebb30020b208b7.
-import { useState, type CSSProperties } from "react";
-import { FAMILIES, PHASES, dominantFamily, type Family, type WhiskyData } from "../lib/whisky-data";
-export const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const radii = { nose: [33, 47], palate: [19, 32], finish: [6, 18] } as const;
-function cellPath(i: number, [inner, outer]: readonly [number, number]) {
-  const tau = Math.PI * 2, start = i / 8 * tau - tau / 4 - tau / 16 + .035, end = (i + 1) / 8 * tau - tau / 4 - tau / 16 - .035;
-  const point = (r: number, a: number) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+// Option A + family-first breakdown, adapted from frozen design1bbd11704b4490cc80693704879816c9552ccb3b.
+import type { CSSProperties, PointerEvent } from "react";
+import { FAMILIES, PHASES, type Family, type Phase, type WhiskyData } from "../lib/whisky-data";
+import { calledOutFamilies, rankedFamilies, familyGroups, familyOtherNotes } from "../lib/flavour-evidence";
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const number = (n: number) => n.toLocaleString("en-US");
+const radii = { nose:[35.5,48], palate:[23,34.5], finish:[5,22] } as const;
+function cellPath(i: number, [inner,outer]: readonly [number,number]) {
+  const tau=Math.PI*2,start=i/8*tau-tau/4-tau/16+.035,end=(i+1)/8*tau-tau/4-tau/16-.035;
+  const point=(r:number,a:number)=>`${(r*Math.cos(a)).toFixed(3)} ${(r*Math.sin(a)).toFixed(3)}`;
   return `M ${point(outer,start)} A ${outer} ${outer} 0 0 1 ${point(outer,end)} L ${point(inner,end)} A ${inner} ${inner} 0 0 0 ${point(inner,start)} Z`;
 }
-export function Fingerprint({ data }: { data: WhiskyData }) {
-  return <figure className="whisky-print">
-    <svg viewBox="-50 -50 100 100" width="216" height="216" role="img" aria-label={`Flavour fingerprint of ${data.name}. Nose outside, palate middle, finish inside. Counts below.`}>
-      {PHASES.map((phase) => FAMILIES.map((family, i) => {
-        const count = data.phases[phase].families[family], total = data.phases[phase].total;
-        const rate = total ? count / total : 0;
-        const strength = Math.min(1, rate / .75) ** .8;
-        return <g key={`${phase}-${family}`} data-phase={phase} data-family={family} data-count={count} data-total={total}>
-          <title>{`${titleCase(family)} · ${phase}: ${count} of ${total} tastings`}</title>
-          <path d={cellPath(i,radii[phase])} fill="var(--muted)" />
-          <path d={cellPath(i,radii[phase])} fill={`var(--flavor-${family})`} fillOpacity={strength < .12 ? 0 : strength} />
-        </g>;
-      }))}
-      {data.tastingCount < 5 && <circle r="49" fill="none" stroke="var(--foreground)" strokeWidth=".6" strokeDasharray="2 2" />}
-    </svg>
-    <figcaption>Nose outside · palate middle · finish inside</figcaption>
-    <ul className="print-key" aria-label="Fingerprint families">{FAMILIES.map((family) => <li key={family}><span aria-hidden="true" style={{ background:`var(--flavor-${family})` }} />{titleCase(family)}</li>)}</ul>
+export interface PrintSelection { family:Family; phase:Phase }
+export function Fingerprint({data,phase,selection,onSelect}:{data:WhiskyData;phase:Phase;selection:PrintSelection|null;onSelect:(family:Family,phase:Phase)=>void}) {
+  const pointer=(event:PointerEvent<SVGSVGElement>)=>{
+    const target=event.target instanceof Element ? event.target.closest<SVGElement>("[data-cell-family]") : null;
+    const family=target?.dataset.cellFamily as Family|undefined,p=target?.dataset.cellPhase as Phase|undefined;
+    if(family && p)onSelect(family,p);
+  };
+  return <figure className="whisky-print labelled-print">
+    <div className="print-frame">
+      <svg viewBox="-50 -50 100 100" width="216" height="216" role="img" onPointerUp={pointer} aria-label={`Flavour fingerprint of ${data.name}. Nose outside, palate middle, finish inside. ${number(data.tastingCount)} tastings.`}>
+        {PHASES.map(p=>FAMILIES.map((family,i)=>{
+          const count=data.phases[p].families[family],total=data.phases[p].total,rate=total ? count/total : 0;
+          const called=calledOutFamilies(data.phases[p]).includes(family),selected=selection?.family===family;
+          return <path key={`${p}-${family}`} d={cellPath(i,radii[p])} data-cell-family={family} data-cell-phase={p} data-called-out={called} data-count={count} data-total={total}
+            fill={called ? `var(--flavor-${family})` : `color-mix(in oklch,var(--foreground) ${Math.round(6+rate*30)}%,var(--background))`}
+            stroke={selected||called ? "var(--foreground)" : "var(--border)"} strokeWidth={selected ? 1.2 : called ? .8 : .2}>
+            <title>{`${titleCase(family)}, ${titleCase(p)}: ${number(count)} of ${number(total)} tastings${called ? ". Called out" : ""}.`}</title>
+          </path>;
+        }))}
+        {data.tastingCount>0 && data.tastingCount<5 && <circle r="49" fill="none" stroke="var(--foreground)" strokeWidth=".6" strokeDasharray="2 2" />}
+      </svg>
+      {FAMILIES.map((family,i)=><button type="button" key={family} className="print-label" aria-label={`${titleCase(family)} fingerprint, ${titleCase(phase)}`} aria-pressed={selection?.family===family} style={{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`} as CSSProperties} onClick={()=>onSelect(family,phase)}>{titleCase(family)}</button>)}
+    </div>
+    <figcaption className="print-caption">
+      <p>Outer ring nose · middle palate · inner finish. Coloured: up to three families per phase that at least a quarter of tastings mention. Tap a family for its counts.</p>
+      <dl className="print-totals">{PHASES.map(p=><div key={p}><dt>{titleCase(p)}</dt><dd>{number(data.phases[p].total)} tastings</dd></div>)}</dl>
+      {selection && <p role="status" className="print-selection">{titleCase(selection.family)} · {titleCase(selection.phase)}: <strong>{number(data.phases[selection.phase].families[selection.family])} of {number(data.phases[selection.phase].total)}</strong> tastings. {data.phases[selection.phase].families[selection.family]>0 ? "Family breakdown opened below." : `Not mentioned on the ${selection.phase}.`}</p>}
+    </figcaption>
   </figure>;
 }
-export function FlavourProfile({ data }: { data: WhiskyData }) {
-  const [phase, setPhase] = useState<typeof PHASES[number]>("nose");
-  const [family, setFamily] = useState<Family>(dominantFamily(data));
-  const evidence = data.phases[phase];
-  const notes = evidence.notes.filter((row) => row.family === family && row.level !== "family");
-  const bar = (label: string, count: number, key: string, level = "family") => <li key={key} className={`evidence-row evidence-${level}`} data-concept={key}>
-    <div><span>{label}</span><span className="number">{count.toLocaleString("en-US")} of {evidence.total.toLocaleString("en-US")}</span></div>
-    <span className="evidence-track" aria-hidden="true"><span style={{width:`${evidence.total ? count / evidence.total * 100 : 0}%`}} /></span>
-  </li>;
-  return <section aria-labelledby="inside-title" className="whisky-section">
+export const familyButtonId=(phase:Phase,family:Family)=>`breakdown-${phase}-${family}`;
+function MentionBar({count,total}:{count:number;total:number}) {
+  return <span className="mention-track" data-mention-bar aria-hidden="true"><span style={{width:`${total ? count/total*100 : 0}%`}} /></span>;
+}
+export function FamilyBreakdown({data,phase,open,onPhaseChange,onOpenChange}:{data:WhiskyData;phase:Phase;open:Family|null;onPhaseChange:(p:Phase)=>void;onOpenChange:(f:Family|null)=>void}) {
+  const evidence=data.phases[phase],early=evidence.total>0&&evidence.total<5;
+  const ranked=rankedFamilies(evidence).filter(f=>evidence.families[f]>0),zero=FAMILIES.filter(f=>evidence.families[f]===0);
+  return <section aria-labelledby="inside-title" className="whisky-section family-breakdown">
     <h2 id="inside-title">Inside the glass</h2>
-    <div className="family-chips" role="group" aria-label="Flavour families">{FAMILIES.map((f) => <button type="button" key={f} aria-pressed={family===f} onClick={() => setFamily(f)} style={{ "--family":`var(--flavor-${f})` } as CSSProperties}>{titleCase(f)}</button>)}</div>
-    <div className="phase-tabs" role="group" aria-label="Profile phase">{PHASES.map((p) => <button type="button" key={p} aria-pressed={phase===p} onClick={() => setPhase(p)}>{titleCase(p)}</button>)}</div>
-    <p className="evidence-base" data-testid="phase-base">{titleCase(phase)} · {evidence.total.toLocaleString("en-US")} tastings described this phase.</p>
-    <ul className="evidence-bars">{bar(titleCase(family), evidence.families[family], family)}{notes.map((row) => bar(row.label, row.count, row.id, row.level))}</ul>
-    {!notes.length && <p className="subtle">No detailed notes in this family for this phase.</p>}
-    {evidence.notes.some((row)=>row.family===null) && <details><summary>Other observations · kept separate from the eight families</summary><ul className="evidence-bars">{evidence.notes.filter((row)=>row.family===null).map((row)=>bar(row.label,row.count,row.id,row.level))}</ul></details>}
-    <p className="subtle">One tasting can mention more than one note. Counts aren’t pieces of a pie. Broader counts include their more specific notes.</p>
-    <details><summary>All family counts, by phase</summary><div className="count-table"><table><caption>Each cell shows mentions / tastings that described that phase.</caption><thead><tr><th scope="col">Family</th>{PHASES.map((p)=><th scope="col" key={p}>{titleCase(p)}</th>)}</tr></thead><tbody>{FAMILIES.map((f)=><tr key={f}><th scope="row">{titleCase(f)}</th>{PHASES.map((p)=><td key={p}>{data.phases[p].families[f]} / {data.phases[p].total}</td>)}</tr>)}</tbody></table></div></details>
+    <div className="phase-tabs" role="group" aria-label="Family breakdown phase">{PHASES.map(p=><button type="button" key={p} aria-pressed={phase===p} onClick={()=>onPhaseChange(p)}>{titleCase(p)}</button>)}</div>
+    <p className="evidence-base" data-testid="phase-base">{early ? `Early read: ${number(evidence.total)} tastings` : `${number(evidence.total)} tastings describe the ${phase}.`}</p>
+    {!ranked.length && <p className="subtle">No flavour mentions on the {phase} yet.</p>}
+    <div className="family-rows">{ranked.map(family=>{
+      const expanded=open===family,buttonId=familyButtonId(phase,family),panelId=`${buttonId}-panel`,groups=familyGroups(evidence,family),other=familyOtherNotes(evidence,family);
+      return <div key={family} data-family-row={family} className="family-row">
+        <h3><button type="button" className="family-trigger" id={buttonId} aria-expanded={expanded} aria-controls={panelId} onClick={()=>onOpenChange(expanded ? null : family)}>
+          <span className="family-heading"><span className="family-title"><span className="family-dot" aria-hidden="true" style={{background:`var(--flavor-${family})`}} />{titleCase(family)}</span><span className="number">{number(evidence.families[family])} of {number(evidence.total)} tastings</span>{!early && <MentionBar count={evidence.families[family]} total={evidence.total} />}</span>
+          <span aria-hidden="true">{expanded ? "×" : "+"}</span>
+        </button></h3>
+        <div id={panelId} hidden={!expanded} role="region" aria-labelledby={buttonId} className="family-panel">
+          {groups.length ? <ul className="subfamily-groups">{groups.map(group=><li key={group.id} data-concept={group.id}>
+            <div className="subfamily-heading"><h4>{group.label}</h4><span className="number">{number(group.count)} of {number(evidence.total)}</span></div>
+            {!early && <MentionBar count={group.count} total={evidence.total} />}
+            <ul className="descriptor-tags" aria-label={`${group.label} notes`}>{group.tags.map(tag=><li key={tag.id} data-concept={tag.id}>{tag.label.toLowerCase()} <span className="number">{number(tag.count)} of {number(evidence.total)}</span></li>)}</ul>
+          </li>)}</ul> : !other.length ? <p className="subtle">No detailed notes recorded in this family yet.</p> : null}
+          {other.map(note=><p key={note.id} data-concept={note.id}>{note.label}{" · "}<span className="number">{number(note.count)} of {number(evidence.total)}</span></p>)}
+        </div>
+      </div>;
+    })}</div>
+    {!!zero.length && <p className="subtle zero-families">Not mentioned on the {phase}: {zero.map(titleCase).join(", ")}.</p>}
+    {evidence.notes.some(n=>n.family===null) && <details className="other-observations"><summary>Other observations · kept separate from the eight families</summary><ul>{evidence.notes.filter(n=>n.family===null).map(n=><li key={n.id}>{n.label} <span className="number">{number(n.count)} of {number(evidence.total)}</span></li>)}</ul></details>}
+    <p className="subtle">One tasting can mention more than one note.</p>
   </section>;
 }

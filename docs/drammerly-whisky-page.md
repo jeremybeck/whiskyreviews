@@ -13,7 +13,7 @@ ID. Missing/ambiguous names omit that link. Browse/search remain future work.
 
 The hero and fixed eight-family by three-phase wheel use the stored expression
 profile. Nose is outside, palate middle, finish inside. Counts and phase-specific
-denominators are displayed; subfamily/descriptor bars use stored rolled counts,
+denominators are displayed; family/group bars and descriptor tag counts use stored rolled counts,
 not sums of child counts. A tasting may mention several notes. Other/unknown
 observations remain separate from the eight-family wheel. Facts are only stated
 catalog attributes, age and producer roles. Unknown release fields are omitted;
@@ -85,3 +85,49 @@ original-scale summaries. This does not establish coverage or audited precision.
 Live Render, actual Google sign-in, real-device behavior and performance on the
 small production plan are untested in this slice. No push, deploy, external DB
 access, Render change, real Render import or Linear write was performed.
+
+## Readability revision — option A (slice2d)
+
+Approved design source: frozen1bbd11704b4490cc80693704879816c9552ccb3b. At the initial port, design HEAD a29baced differed only in approval/plan prose.
+Always use the frozen source for comparison; later promoted stories can change.
+
+The labelled wheel replaces opacity-based family colouring. Only the top three
+families per phase with at least25%of that phase’s tastings use flat family hue
+and an ink edge. Ties keep the fixed wheel order. All other cells are neutral grey
+scaled by mention rate. The finish ring is larger. The single explanatory caption
+and each phase’s denominator sit below the print. Around it,64by44pxminimum family
+buttons give a keyboard/touch path; individual cells select their own phase.
+
+Inside the glass now starts Nose, ranks positive family counts and closes all
+panels initially. Exactly one family panel can be open. Real buttons expose
+aria-expanded and aria-controls; Enter/Space toggle the panel. A phase switch
+closes it. Selecting a print cell/name switches phase, opens the matching positive
+family and scrolls/focuses its row button. A zero-count selection opens no row and
+announces that the family was not mentioned. Zero families appear in one closing
+sentence. Groups and tags stay under their recorded parents with stored counts;
+no sums or score conversions. When the selected phase has fewer than five tastings,
+counts remain and all family/group bars disappear. Other/unknown stays separate.
+The obsolete chips,all-phase count table and old flat detailed list are removed.
+There was no separate drill-down sheet in the app to retain.
+
+This change uses the same fetched data; SQL reader,snapshot,review page bounds,
+2secondpage timeout,authentication,importer and migrations are unchanged. Plain
+accessible disclosure is used because BaseUI is not an app dependency; no new
+package is added. Existing rating/tasting paths stay unchanged. Tests cover the
+called-out cutoff,ties,zero/early states,keyboard,single-open state and print linkage,
+and extend the local-only profile parity test to family ranking and tag parentage.
+
+Family-specific Other concepts (ontology level other with a non-null family)
+remain visible as plain lines inside that family's open panel: the stored label
+as-is, then a middle dot and N of D. No extra Other prefix, invented subgroup,
+bar or sum is added. Null-family Other/unknown stays in its separate disclosure.
+This fidelity correction was authorized by the Director at22:11Z on28December,
+qitem-20261228221109-2ed7502db5361e74; it fills an ontology case absent from the
+original story data model. The parity test now accounts for every positive note
+level, including the12family-specific Other pairs across the two reference bottles.
+
+Director22:17Z confirmed that the built header order matches the approved source
+for this slice: eyebrow,name,print,caption,phase totals,selection feedback,descriptors
+and the existing nose/evidence lines. Write a tasting and Saved/Wishlist remain
+later W5/W7 work and must not be added in2d. Do not use promoted a31e302 main06
+header order as the acceptance reference.

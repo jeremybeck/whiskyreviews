@@ -35,16 +35,12 @@ a { color: inherit; }
 .whisky-facts { max-width:48ch; line-height:1.65; font-size:.7rem; }
 .whisky-print { margin:0; display:flex; flex-direction:column; align-items:center; gap:16px; width:100%; background:radial-gradient(closest-side,color-mix(in oklch,var(--whisky-family) 24%,transparent),transparent); }
 .whisky-print svg { flex-shrink:0; max-width:100%; height:auto; }
-.print-key { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 14px; padding:0; list-style:none; max-width:350px; font-size:.7rem; }
-.print-key li { display:flex; align-items:center; gap:5px; }
-.print-key li span { display:inline-block; width:8px; height:8px; border-radius:50%; }
 .top-descriptors { margin:0; font:italic 500 1.25rem Georgia,serif; color:var(--muted-foreground); }
 .hero-evidence { font-size:.875rem; margin:0; }
 .family-word { border-bottom:2px solid var(--whisky-family); background:color-mix(in oklch,var(--whisky-family) 14%,transparent); }
 .number, .rating-number { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-variant-numeric:tabular-nums; }
 .subtle, .evidence-base { font-size:.8rem; color:var(--muted-foreground); line-height:1.6; }
 .whisky-hero .subtle { margin:0; }
-.phase-denominators { list-style:none; padding:0; margin:0; display:flex; flex-wrap:wrap; justify-content:center; gap:8px 14px; font-size:.75rem; color:var(--muted-foreground); }
 .early-read { border:1px dashed var(--border); padding:12px; font-size:.8rem; margin:0; }
 .whisky-section { margin:0 0 32px; min-width:0; }
 .whisky-section h2 { font:600 1.5rem Georgia,serif; margin:0 0 18px; }
@@ -53,24 +49,10 @@ a { color: inherit; }
 .rating-summary p:last-child { font-size:.8rem; line-height:1.7; color:var(--muted-foreground); }
 .rating-number { color:var(--source-reddit); font-size:1.75rem; }
 .rating-number span { font-size:.8rem; color:var(--muted-foreground); }
-.family-chips { display:flex; flex-wrap:wrap; gap:8px; }
-.family-chips button { min-height:44px; border:1px solid var(--border); border-radius:24px; background:transparent; color:inherit; padding:8px 14px; font:inherit; font-size:.8rem; }
-.family-chips button[aria-pressed=true] { border-color:var(--family); background:color-mix(in oklch,var(--family) 22%,transparent); }
 .phase-tabs { display:grid; grid-template-columns:repeat(3,1fr); margin-top:20px; border-bottom:1px solid var(--border); }
 .phase-tabs button { min-height:44px; color:var(--muted-foreground); background:transparent; border:0; border-bottom:2px solid transparent; font:inherit; }
 .phase-tabs button[aria-pressed=true] { color:var(--foreground); border-bottom-color:var(--foreground); }
-.evidence-bars { list-style:none; margin:0; padding:0; }
-.evidence-row { border-top:1px solid var(--border); padding:12px 0; font-size:.875rem; }
-.evidence-row>div { display:flex; justify-content:space-between; align-items:baseline; gap:14px; }
-.evidence-row .number { flex-shrink:0; color:var(--muted-foreground); font-size:.75rem; }
-.evidence-subfamily { padding-left:12px; }
-.evidence-descriptor { padding-left:24px; font-size:.8rem; }
-.evidence-track { display:block; height:6px; background:var(--muted); border-radius:3px; margin-top:8px; }
-.evidence-track span { display:block; height:100%; background:var(--chart-4); border-radius:3px; }
 summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; }
-.count-table table { border-collapse:collapse; width:100%; font-size:.65rem; }
-.count-table th,.count-table td { padding:8px 2px; text-align:left; border-bottom:1px solid var(--border); }
-.count-table caption { text-align:left; color:var(--muted-foreground); padding:8px 0; }
 .tasting-row { padding:16px 0; border-top:1px solid var(--border); font-size:.875rem; overflow-wrap:anywhere; }
 .tasting-row header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:12px; }
 .tasting-row h3 { font-size:.875rem; margin:0; }
@@ -84,3 +66,36 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 @media(min-width:1024px) { .whisky-columns { grid-template-columns:360px minmax(0,1fr); gap:64px; } .whisky-hero { position:sticky; top:28px; align-self:start; } .whisky-shell { padding:28px 40px; } .whisky-hero h1 { font-size:2.75rem; } }
 
 @media(prefers-color-scheme:dark) { :root { color-scheme:dark; } }
+
+/* Approved readability revision1bbd117: flat called-out colour, labelled print,
+   phase-specific ranked families and single-open accessible disclosure. */
+.labelled-print { gap:16px; }
+.print-frame { position:relative; display:grid; width:328px; max-width:100%; aspect-ratio:1; place-items:center; }
+.print-frame svg { display:block; max-width:calc(100% - 100px); height:auto; overflow:visible; cursor:pointer; }
+.print-label { position:absolute; width:64px; min-width:64px; min-height:44px; padding:2px; transform:translate(-50%,-50%); border:0; background:transparent; color:var(--foreground); font:inherit; font-size:12px; line-height:16px; }
+.print-label[aria-pressed=true] { font-weight:700; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
+.print-caption { display:flex; flex-direction:column; gap:12px; width:100%; font-size:12px; color:var(--muted-foreground); }
+.print-caption p { margin:0; }
+.print-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; padding-block:8px; border-block:1px solid var(--border); }
+.print-totals dt { font-weight:600; color:var(--foreground); }
+.print-totals dd { margin:0; }
+.print-selection { border-left:3px solid var(--foreground); background:var(--muted); padding:8px 12px; color:var(--foreground); text-align:left; }
+.family-row { border-top:1px solid var(--border); scroll-margin-top:24px; }
+.family-row:last-child { border-bottom:1px solid var(--border); }
+.family-row h3 { margin:0; font-size:.875rem; }
+.family-trigger { display:flex; align-items:center; gap:16px; width:100%; min-height:64px; padding:16px 4px; text-align:left; border:0; background:transparent; color:var(--foreground); font:inherit; }
+.family-trigger:focus-visible { outline-offset:-3px; }
+.family-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px 12px; flex:1; min-width:0; }
+.family-title { display:flex; align-items:center; gap:8px; font-weight:500; }
+.family-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.family-heading .number,.subfamily-heading .number { font-size:.75rem; color:var(--muted-foreground); font-weight:400; }
+.mention-track { display:block; width:100%; height:6px; background:var(--muted); border-radius:3px; overflow:hidden; grid-column:1 / -1; }
+.mention-track>span { display:block; height:100%; background:var(--foreground); border-radius:3px; }
+.family-panel { padding:4px 4px 20px; font-size:.875rem; }
+.subfamily-groups { display:flex; flex-direction:column; gap:24px; list-style:none; margin:0; border-left:2px solid var(--border); padding-left:16px; }
+.subfamily-heading { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.subfamily-heading h4 { margin:0; font:inherit; font-weight:500; }
+.descriptor-tags { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; margin:8px 0 0; }
+.descriptor-tags li { padding:6px 12px; border:1px solid var(--border); border-radius:24px; background:var(--muted); font-size:.75rem; line-height:1.5; }
+.descriptor-tags .number { color:var(--muted-foreground); }
+.other-observations ul { list-style:none; padding:0; font-size:.8rem; }
