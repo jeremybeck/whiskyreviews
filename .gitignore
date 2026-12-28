@@ -118,3 +118,6 @@ data/.catalog-build-*/
 
 # Verified local recovery snapshots
 data/catalog_backups/
+
+# Generated catalog bundles consumed by the future app/ subfolder
+data/app_bundle/
