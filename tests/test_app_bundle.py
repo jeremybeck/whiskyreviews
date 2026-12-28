@@ -204,3 +204,11 @@ def test_retired_tastings_do_not_export(bundle_db, tmp_path):
     assert {row["review_id"] for row in bundle["reviews"]} == set(ids[1:])
     assert bundle["meta"]["counts"]["tastings_assigned"] == 2
     assert sum(row["n"] for row in bundle["ratings"]) == 1
+
+
+def test_node_catalog_import_shared_hash_fixture_matches_python_exporter():
+    fixtures = Path(__file__).resolve().parents[1] / "app" / "tests" / "fixtures"
+    bundle = json.loads((fixtures / "catalog-bundle.fixture.json").read_text())
+    ontology = json.loads((fixtures / "catalog-ontology.fixture.json").read_text())
+    assert bundle_hash(bundle, ontology) == bundle["meta"]["bundle_hash"]
+    assert bundle["meta"]["numeric_fixture"]["negative_zero"] == 0.0

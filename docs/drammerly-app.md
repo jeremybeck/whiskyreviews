@@ -2,7 +2,9 @@
 
 The mobile app lives in `app/`. Invited friends sign in with Google, see their
 stored display name and can sign out. The unauthenticated `GET /api/health`
-remains HTTP 200 with `{"status":"ok"}` and does not touch Postgres or OAuth.
+now includes catalog readiness: empty/loaded is HTTP 200 with `status: ok`, while
+schema drift or unavailable storage is non-200. It queries Postgres but not OAuth.
+See [catalog import operations](drammerly-catalog-import.md) for bootstrap order.
 
 ## Render configuration
 
@@ -119,9 +121,9 @@ python3 -m pytest -q tests
 ```
 
 `npm test` uses synthetic Google profiles and Auth.js encrypted-session fixtures;
-the real-Postgres test is explicitly skipped unless `TEST_DATABASE_URL` points to
-a disposable local database. That test creates/drops only its own temporary
-schema. To include it, start a fresh local Postgres and set `TEST_DATABASE_URL`
+the real-Postgres tests are explicitly skipped unless `TEST_DATABASE_URL` points to
+a disposable local database. Those tests create/drop only their own temporary
+schemas. To include it, start a fresh local Postgres and set `TEST_DATABASE_URL`
 (not `DATABASE_URL`) for `npm test`. The production proxy regression reads `AUTH_URL` from `render.yaml`, starts the
 built server on `0.0.0.0`, sends Render-style headers, and checks the real Google
 authorization `redirect_uri` plus relative error redirects. A test-only preload
@@ -145,7 +147,7 @@ font and its OFL license are bundled locally, with no runtime font network.
 
 After Blueprint sync and environment setup, use a private browser window:
 
-1. Open `/api/health` signed out: HTTP 200 with `{"status":"ok"}`. Open `/`:
+1. Open `/api/health` signed out: HTTP 200 with `status: ok` and the catalog state. Open `/`:
    reach the sign-in screen. Click **Continue with Google**; signing-in feedback
    should appear, then Google's consent/account selection.
 2. Choose a verified, allowlisted Google account. Return to the same app origin,
@@ -172,3 +174,5 @@ No catalog bundle import, whisky page (slice 2c), tastings, recommendations,
 allowlist admin UI, or display-name editor. No full component migration. Real
 Google consent, Render sync/deploy and real-device behavior need the checks above.
 The Python catalog and its evidence remain unchanged.
+
+Catalog import remains a local candidate until its separate push/import authorization. See docs/drammerly-catalog-import.md; no real catalog data belongs in Git.

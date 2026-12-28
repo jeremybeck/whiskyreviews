@@ -7,7 +7,7 @@ const fixtureSecret = "offline-fixture-only-never-a-real-secret-123456789";
 test("signed out and health; phone layout and axe", async ({ page, request }, testInfo) => {
   const health = await request.get("/api/health");
   expect(health.status()).toBe(200);
-  expect(await health.json()).toEqual({ status: "ok" });
+  expect(await health.json()).toEqual({ status: "ok", catalog: "not_loaded" });
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole("heading", { name: "Good taste. Better company." })).toBeVisible();

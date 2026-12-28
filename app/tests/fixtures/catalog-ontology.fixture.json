@@ -1,0 +1,78 @@
+{
+  "concepts": [
+    {
+      "aliases": [],
+      "concept_id": "peaty",
+      "family": "peaty",
+      "label": "Peaty",
+      "level": "family",
+      "parent_id": null,
+      "possible_origins": [
+        "peat_kilning"
+      ],
+      "related_concepts": [],
+      "source_paths": [
+        "EWA > Peaty",
+        "Aromaster > Peaty"
+      ],
+      "source_terms": {
+        "Aromaster": [
+          "Peaty"
+        ],
+        "EWA": [
+          "Peaty"
+        ]
+      }
+    },
+    {
+      "aliases": [],
+      "concept_id": "peaty.smoky_burnt",
+      "family": "peaty",
+      "label": "Smoky and burnt",
+      "level": "subfamily",
+      "parent_id": "peaty",
+      "possible_origins": [
+        "peat_kilning"
+      ],
+      "related_concepts": [],
+      "source_paths": [
+        "EWA > Peaty > Smoky",
+        "EWA > Peaty > Burnt",
+        "Aromaster > Peaty > Smoked",
+        "Aromaster > Peaty > Peat"
+      ],
+      "source_terms": {
+        "Aromaster": [
+          "Peaty > Smoked",
+          "Peaty > Peat"
+        ],
+        "EWA": [
+          "Peaty > Smoky",
+          "Peaty > Burnt"
+        ]
+      }
+    },
+    {
+      "aliases": [],
+      "concept_id": "peaty.smoky_burnt.smoke",
+      "family": "peaty",
+      "label": "Smoke",
+      "level": "descriptor",
+      "parent_id": "peaty.smoky_burnt",
+      "possible_origins": [
+        "peat_kilning"
+      ],
+      "related_concepts": [],
+      "source_paths": [
+        "Aromaster > Peaty > Smoked"
+      ],
+      "source_terms": {
+        "Aromaster": [
+          "Peaty > Smoked"
+        ],
+        "EWA": []
+      }
+    }
+  ],
+  "ontology_version": "whiskey-tasting-v1"
+}

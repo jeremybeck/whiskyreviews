@@ -12,9 +12,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:migrate": "node scripts/migrate.ts",
     "allowlist": "node scripts/allowlist.ts",
-    "test": "tsx --test tests/auth.test.ts",
+    "test": "tsx --test tests/auth.test.ts tests/catalog.test.ts",
     "test:e2e": "playwright test",
-    "test:proxy": "node --test tests/proxy-origin.test.mjs"
+    "test:proxy": "node --test tests/proxy-origin.test.mjs",
+    "catalog:import": "node scripts/import-catalog.ts",
+    "prestart": "node scripts/check-catalog.ts"
   },
   "dependencies": {
     "next": "16.5.3",

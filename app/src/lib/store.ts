@@ -1,5 +1,5 @@
 import { Pool, type PoolClient } from "pg";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 export interface Member { googleId: string; email: string; displayName: string }
@@ -29,7 +29,8 @@ export async function initialize(pool: Pool, invitations: string): Promise<void>
     await client.query("BEGIN");
     // Serializes first-start migration + seed across instances without a second service.
     await client.query("SELECT pg_advisory_xact_lock(74821361)");
-    await client.query(await readFile(join(process.cwd(), "migrations/001_auth.sql"), "utf8"));
+    const migrations = (await readdir(join(process.cwd(), "migrations"))).filter((name) => /^\d{3}_[a-z_]+\.sql$/.test(name)).sort();
+    for (const name of migrations) await client.query(await readFile(join(process.cwd(), "migrations", name), "utf8"));
     const seeded = await client.query("SELECT value FROM app_setting WHERE name = 'invite-seed-v1'");
     if (!seeded.rowCount) {
       // An existing seed deliberately ignores later startup env, including typos.
