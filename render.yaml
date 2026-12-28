@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: drammerly
+    runtime: node
+    plan: starter
+    rootDir: app
+    branch: feature/drammerly-app
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
