@@ -1,0 +1,147 @@
+{
+  "fruity": {
+    "name": "Fruity",
+    "includes": [
+      "Fresh fruit",
+      "Citrus",
+      "Tropical fruit",
+      "Pome and orchard fruit",
+      "Stone fruit",
+      "Berries",
+      "Dried fruit",
+      "Estery",
+      "Fruity sweets"
+    ],
+    "examples": [
+      "Lime",
+      "Apple",
+      "Prune"
+    ],
+    "origins": [
+      "fermentation"
+    ]
+  },
+  "floral": {
+    "name": "Floral",
+    "includes": [
+      "Fresh flowers",
+      "Perfumed",
+      "Leafy and green",
+      "Plant-house and herbal"
+    ],
+    "examples": [
+      "Rose",
+      "Cut grass",
+      "Mint"
+    ],
+    "origins": [
+      "fermentation"
+    ]
+  },
+  "peaty": {
+    "name": "Peaty",
+    "includes": [
+      "Smoky and burnt",
+      "Medicinal",
+      "Tar and industrial",
+      "Earthy",
+      "Maritime"
+    ],
+    "examples": [
+      "Smoke",
+      "Iodine",
+      "Seaweed"
+    ],
+    "origins": [
+      "peat kilning"
+    ]
+  },
+  "cereal": {
+    "name": "Cereal",
+    "includes": [
+      "Dry grain",
+      "Wet and starchy cereal",
+      "Malty",
+      "Yeasty",
+      "Roasted"
+    ],
+    "examples": [
+      "Malt",
+      "Bread",
+      "Coffee"
+    ],
+    "origins": [
+      "grain"
+    ]
+  },
+  "woody": {
+    "name": "Woody",
+    "includes": [
+      "Oak and wood",
+      "Nutty",
+      "Vanilla and coconut",
+      "Sweet cask"
+    ],
+    "examples": [
+      "Oak",
+      "Vanilla",
+      "Walnut"
+    ],
+    "origins": [
+      "oak maturation"
+    ]
+  },
+  "feinty": {
+    "name": "Feinty",
+    "includes": [
+      "Waxy and fatty",
+      "Plastic",
+      "Sweaty",
+      "Tobacco and tea",
+      "Leathery"
+    ],
+    "examples": [
+      "Candle wax",
+      "Black tea",
+      "Leather"
+    ],
+    "origins": [
+      "distillation feints"
+    ]
+  },
+  "spicy": {
+    "name": "Spicy",
+    "includes": [
+      "Fresh spice",
+      "Dried spice",
+      "Peppery",
+      "Wine and sherry cask"
+    ],
+    "examples": [
+      "Ginger",
+      "Black pepper",
+      "Sherry"
+    ],
+    "origins": [
+      "oak maturation",
+      "wine cask maturation"
+    ]
+  },
+  "sulphury": {
+    "name": "Sulphury",
+    "includes": [
+      "Cooked vegetable",
+      "Meaty and savory",
+      "Struck match",
+      "Rubbery"
+    ],
+    "examples": [
+      "Gravy",
+      "Sausage",
+      "Rubber"
+    ],
+    "origins": [
+      "sulphur management"
+    ]
+  }
+}
