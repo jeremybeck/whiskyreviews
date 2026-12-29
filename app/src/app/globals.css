@@ -99,3 +99,42 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .descriptor-tags li { padding:6px 12px; border:1px solid var(--border); border-radius:24px; background:var(--muted); font-size:.75rem; line-height:1.5; }
 .descriptor-tags .number { color:var(--muted-foreground); }
 .other-observations ul { list-style:none; padding:0; font-size:.8rem; }
+
+/* Guide only; default whisky print styling remains unchanged. Source a89a1ec. */
+.whisky-nav .fingerprint-guide-link { font-size:.75rem; padding:8px; text-align:center; }
+.guide-shell { max-width:1120px; margin:auto; padding:28px 20px; min-height:100svh; }
+.guide-heading { margin:28px 0; }
+.guide-heading h1 { font-size:2.25rem; line-height:1.06; font-weight:600; }
+.guide-heading p { font-size:.875rem; color:var(--muted-foreground); }
+.guide-layout { display:grid; gap:28px; align-items:start; }
+.guide-print-column { min-width:0; display:flex; flex-direction:column; align-items:center; gap:12px; scroll-margin-top:16px; }
+.guide-print-column>p { margin:0; }
+.guide-sample-label { font-size:.7rem; color:var(--muted-foreground); letter-spacing:.04em; }
+.guide-print-and-dialog { width:100%; max-width:400px; }
+.guide-lesson-print { max-width:360px; margin:auto; }
+.guide-lesson-print:not([data-isolating=true])[data-teaching="0"] [data-cell-family] { stroke:var(--foreground); stroke-width:.65; }
+.guide-lesson-print:not([data-isolating=true])[data-teaching="1"] [data-cell-phase=nose] { stroke:var(--foreground); stroke-width:1.2; }
+.guide-lesson-print:not([data-isolating=true])[data-teaching="1"] [data-cell-phase=palate],.guide-lesson-print:not([data-isolating=true])[data-teaching="1"] [data-cell-phase=finish] { opacity:.3; }
+.guide-lesson-print:not([data-isolating=true])[data-teaching="2"] [data-called-out=true] { stroke:var(--foreground); stroke-width:1.2; }
+.guide-lesson-print .print-label[aria-expanded=true] { font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+.guide-family-dialog { width:100%; margin-top:16px; padding:16px; border:1px solid var(--border); border-radius:var(--radius); background:var(--background); box-shadow:0 4px 12px #0001; font-size:.875rem; overflow-wrap:anywhere; }
+.guide-family-dialog header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.guide-family-dialog h2 { font:500 1.5rem Georgia,serif; margin:0; }
+.guide-family-dialog button { width:44px; min-height:44px; border:0; background:transparent; color:var(--foreground); font-size:1.5rem; }
+.guide-family-dialog .number { font-size:.75rem; }
+.guide-family-dialog p:last-child { border-top:1px solid var(--border); padding-top:12px; margin-bottom:0; }
+.guide-status { text-align:center; }
+.guide-lessons { display:flex; flex-direction:column; gap:24px; min-width:0; }
+.guide-lessons ol { margin:0; padding:0; list-style:none; border-block:1px solid var(--border); }
+.guide-lessons li+li { border-top:1px solid var(--border); }
+.guide-step { display:grid; grid-template-columns:24px minmax(0,1fr); gap:12px; width:100%; min-height:44px; padding:20px 0; text-align:left; color:var(--foreground); background:transparent; border:0; font:inherit; }
+.guide-step[aria-pressed=true] { box-shadow:inset 3px 0 var(--primary); padding-left:12px; }
+.guide-step>.number { font-size:.75rem; color:var(--muted-foreground); padding-top:4px; }
+.guide-step>span:last-child { display:flex; flex-direction:column; gap:8px; }
+.guide-step-title { font:500 1.25rem Georgia,serif; }
+.guide-step-title+span { font-size:.875rem; line-height:1.5; color:var(--muted-foreground); }
+.guide-done { display:flex; align-items:center; justify-content:center; min-height:48px; text-decoration:none; }
+.guide-lessons>p { margin:0; }
+@media(min-width:1024px) { .guide-shell { padding:28px 40px; } .guide-layout { grid-template-columns:400px minmax(0,1fr); gap:64px; } }
+
+@media(min-width:640px) { .guide-heading h1 { font-size:3rem; } }

@@ -1,6 +1,6 @@
 "use client";
 // Option A + family-first breakdown, adapted from frozen design1bbd11704b4490cc80693704879816c9552ccb3b.
-import type { CSSProperties, PointerEvent } from "react";
+import { Fragment, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { FAMILIES, PHASES, type Family, type Phase, type WhiskyData } from "../lib/whisky-data";
 import { calledOutFamilies, rankedFamilies, familyGroups, familyOtherNotes } from "../lib/flavour-evidence";
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -12,7 +12,11 @@ function cellPath(i: number, [inner,outer]: readonly [number,number]) {
   return `M ${point(outer,start)} A ${outer} ${outer} 0 0 1 ${point(outer,end)} L ${point(inner,end)} A ${inner} ${inner} 0 0 0 ${point(inner,start)} Z`;
 }
 export interface PrintSelection { family:Family; phase:Phase }
-export function Fingerprint({data,phase,selection,onSelect}:{data:WhiskyData;phase:Phase;selection:PrintSelection|null;onSelect:(family:Family,phase:Phase)=>void}) {
+export function Fingerprint({data,phase,selection,onSelect,highlight,onHover,renderFamilyLabel}:{
+  data:WhiskyData;phase:Phase;selection:PrintSelection|null;onSelect:(family:Family,phase:Phase)=>void;
+  highlight?:Family;onHover?:(family:Family,phase:Phase)=>void;
+  renderFamilyLabel?:(family:Family,style:CSSProperties)=>ReactNode;
+}) {
   const pointer=(event:PointerEvent<SVGSVGElement>)=>{
     const target=event.target instanceof Element ? event.target.closest<SVGElement>("[data-cell-family]") : null;
     const family=target?.dataset.cellFamily as Family|undefined,p=target?.dataset.cellPhase as Phase|undefined;
@@ -20,19 +24,23 @@ export function Fingerprint({data,phase,selection,onSelect}:{data:WhiskyData;pha
   };
   return <figure className="whisky-print labelled-print">
     <div className="print-frame">
-      <svg viewBox="-50 -50 100 100" width="216" height="216" role="img" onPointerUp={pointer} aria-label={`Flavour fingerprint of ${data.name}. Nose outside, palate middle, finish inside. ${number(data.tastingCount)} tastings.`}>
+      <svg viewBox="-50 -50 100 100" width="216" height="216" role="img" onPointerUp={pointer} onPointerMove={onHover ? event=>{
+        if(event.pointerType!=="mouse" || !window.matchMedia("(hover: hover) and (pointer: fine)").matches)return;
+        const target=event.target instanceof Element ? event.target.closest<SVGElement>("[data-cell-family]") : null;
+        if(target)onHover(target.dataset.cellFamily as Family,target.dataset.cellPhase as Phase);
+      } : undefined} aria-label={`Flavour fingerprint of ${data.name}. Nose outside, palate middle, finish inside. ${number(data.tastingCount)} tastings.`}>
         {PHASES.map(p=>FAMILIES.map((family,i)=>{
           const count=data.phases[p].families[family],total=data.phases[p].total,rate=total ? count/total : 0;
-          const called=calledOutFamilies(data.phases[p]).includes(family),selected=selection?.family===family;
+          const called=calledOutFamilies(data.phases[p]).includes(family),selected=(highlight ?? selection?.family)===family;
           return <path key={`${p}-${family}`} d={cellPath(i,radii[p])} data-cell-family={family} data-cell-phase={p} data-called-out={called} data-count={count} data-total={total}
-            fill={called ? `var(--flavor-${family})` : `color-mix(in oklch,var(--foreground) ${Math.round(6+rate*30)}%,var(--background))`}
-            stroke={selected||called ? "var(--foreground)" : "var(--border)"} strokeWidth={selected ? 1.2 : called ? .8 : .2}>
+            fill={(highlight ? selected : called) ? `var(--flavor-${family})` : `color-mix(in oklch,var(--foreground) ${Math.round(6+rate*30)}%,var(--background))`}
+            stroke={selected||(!highlight && called) ? "var(--foreground)" : "var(--border)"} strokeWidth={selected ? 1.2 : !highlight && called ? .8 : .2}>
             <title>{`${titleCase(family)}, ${titleCase(p)}: ${number(count)} of ${number(total)} tastings${called ? ". Called out" : ""}.`}</title>
           </path>;
         }))}
         {data.tastingCount>0 && data.tastingCount<5 && <circle r="49" fill="none" stroke="var(--foreground)" strokeWidth=".6" strokeDasharray="2 2" />}
       </svg>
-      {FAMILIES.map((family,i)=><button type="button" key={family} className="print-label" aria-label={`${titleCase(family)} fingerprint, ${titleCase(phase)}`} aria-pressed={selection?.family===family} style={{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`} as CSSProperties} onClick={()=>onSelect(family,phase)}>{titleCase(family)}</button>)}
+      {FAMILIES.map((family,i)=>renderFamilyLabel ? <Fragment key={family}>{renderFamilyLabel(family,{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`})}</Fragment> : <button type="button" key={family} className="print-label" aria-label={`${titleCase(family)} fingerprint, ${titleCase(phase)}`} aria-pressed={selection?.family===family} style={{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`} as CSSProperties} onClick={()=>onSelect(family,phase)}>{titleCase(family)}</button>)}
     </div>
     <figcaption className="print-caption">
       <p>Outer ring nose · middle palate · inner finish. Coloured: up to three families per phase that at least a quarter of tastings mention. Tap a family for its counts.</p>

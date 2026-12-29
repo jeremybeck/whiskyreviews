@@ -82,6 +82,13 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   const member = { ...proxy, cookie: `${sessionCookie}=${sessionToken}` };
   const anonymous = await fetch(base + "/whisky/fixture-expression-a", { headers:proxy,redirect:"manual" });
   assert.equal(anonymous.status,307);assert.equal(anonymous.headers.get("location"),"/sign-in");
+  const anonymousGuide=await fetch(base+"/fingerprint-guide",{headers:proxy,redirect:"manual"});
+  assert.equal(anonymousGuide.status,307);assert.equal(anonymousGuide.headers.get("location"),"/sign-in");
+  const guide=await (await fetch(base+"/fingerprint-guide?from=%2Fwhisky%2Ffixture-expression-a%3Fafter%3Dfixture-review-009%23tastings",{headers:member})).text();
+  assert.ok(guide.includes("How to read a fingerprint") && guide.includes("SAMPLE DATA"),"guide is available before catalog import");
+  assert.ok(guide.includes('/whisky/fixture-expression-a?after=fixture-review-009#tastings'));
+  const unsafeGuide=await (await fetch(base+"/fingerprint-guide?from=https%3A%2F%2Felsewhere.invalid",{headers:member})).text();
+  assert.ok(unsafeGuide.includes('href="/" class="action-button guide-done"') || unsafeGuide.includes('class="action-button guide-done" href="/"'));
   const emptyPage = await (await fetch(base+"/whisky/fixture-expression-a",{headers:member})).text();
   assert.ok(emptyPage.includes("Catalog not loaded yet."));
   const source = await syntheticCatalog();

@@ -16,7 +16,10 @@ export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; pa
   const dominant = dominantFamily(data);
   const top = data.phases.nose.notes.filter((r) => r.level === "descriptor").slice(0,3);
   return <main className="whisky-shell" style={{ "--whisky-family":`var(--flavor-${dominant})` } as CSSProperties}>
-    <nav className="whisky-nav" aria-label="Page"><Link href="/">← Home</Link><span className="wordmark">Drammerly</span></nav>
+    <nav className="whisky-nav" aria-label="Page"><Link href="/">← Home</Link><a className="fingerprint-guide-link" href={`/fingerprint-guide?from=${encodeURIComponent(`/whisky/${encodeURIComponent(data.id)}`)}`} onClick={event=>{
+      // Capture the live pagination/anchor when activated, including same-page changes.
+      event.currentTarget.href=`/fingerprint-guide?from=${encodeURIComponent(window.location.pathname+window.location.search+window.location.hash)}`;
+    }}>How to read a fingerprint</a></nav>
     <div className="whisky-columns">
       <header className="whisky-hero">
         <p className="eyebrow whisky-facts">{data.facts.join(" · ") || "Expression profile"}</p>

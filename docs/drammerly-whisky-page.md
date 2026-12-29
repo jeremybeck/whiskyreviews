@@ -131,3 +131,15 @@ for this slice: eyebrow,name,print,caption,phase totals,selection feedback,descr
 and the existing nose/evidence lines. Write a tasting and Saved/Wishlist remain
 later W5/W7 work and must not be added in2d. Do not use promoted a31e302 main06
 header order as the acceptance reference.
+
+
+## Fingerprint guide (slice 2e)
+
+Signed-in readers can open `/fingerprint-guide` from the whisky page's back-button row. Its example is explicitly marked SAMPLE DATA / ILLUSTRATIVE NUMBERS; counts are synthetic, with no catalog reads or new store. The three selectable lessons explain families, rings and called-out cells. Family buttons and cells open ontology explanations; fine-pointer hover also opens them. The nonmodal labelled dialog stays below the print/caption in the print column at both viewport sizes, so it cannot cover lesson text. Escape and the close button restore focus to the family button; an outside press dismisses it.
+
+Source: design-system `a89a1ec327324e51c1fdbb01ec0de85ae2d30e4f`, screen 15 and the screen 06 entry story. Family copy is ported from its small data file and checked against the canonical Python ontology by an offline test; Python is not used by the page. Base UI is absent from this app, so the guide uses native buttons and an inline dialog without a new dependency. Optional print highlighting, hover and label rendering are off by default; existing whisky print markup is preserved.
+
+Got it returns to the local whisky URL supplied by the entry, preserving pagination and anchor. Direct or invalid return targets fall back to Home. No automatic first visit, Skip, local-storage key or Me entry is included: those await First open and Me in later slices. The guide does not change auth, catalog queries, snapshot bounds or the two-second page timeout.
+
+
+Guide R2 (Director decision qitem-20261229025349-4e58c3d7) restores the exact approved illustrative phase/family counts from a89a1ec. Fine-pointer hover previews a family; clicking pins it, leaving keeps it open, and a second click closes it. Close, outside press and Escape dismiss a pinned dialog. A deliberate click or keyboard opening reveals the below-caption desktop dialog with nearest-edge scrolling; hover alone does not force desktop scrolling. Phone opening still aligns the print column so the whole print stays visible. The existing Georgia/system fonts and entry-link typography remain accepted differences from the design specimens.
