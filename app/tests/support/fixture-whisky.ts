@@ -3,10 +3,15 @@ import { projectWhisky, type WhiskyResult, type ExpressionRow, REVIEW_PAGE_SIZE 
 export async function fixtureWhisky(id: string, cursor: string): Promise<WhiskyResult> {
   if (id === "fixture-not-loaded") return { state:"not_loaded" };
   if (id === "fixture-error") return { state:"error" };
-  if (!["fixture-expression-a","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero"].includes(id)) return { state:"not_found" };
+  if (!["fixture-expression-a","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero","fixture-one-rating","fixture-unknown-release"].includes(id)) return { state:"not_found" };
   if (id === "fixture-loading") await new Promise((resolve)=>setTimeout(resolve,4000));
   const source=await syntheticCatalog(id==="fixture-early" ? 3 : 14,id!=="fixture-no-ratings" && id!=="fixture-early");
   const b=JSON.parse(source.bundleText),ontology=JSON.parse(source.ontologyText);
+  if(id==="fixture-one-rating"){
+    b.ratings=b.ratings.filter((r:{scale_max:number})=>r.scale_max===10);
+    for(const review of b.reviews)if(review.rating?.scale_max!==10)review.rating=null;
+  }
+  if(id==="fixture-unknown-release")for(const review of b.reviews)review.release_id=null;
   if(id==="fixture-ranking" || id==="fixture-zero"){
     const counts=id==="fixture-zero" ? [0,0,0,0,0,0,0,0] : [4,4,8,1,2,0,3,0];
     const families=["fruity","floral","peaty","cereal","woody","feinty","spicy","sulphury"];

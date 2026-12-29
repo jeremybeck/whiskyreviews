@@ -78,3 +78,24 @@ test("CSRF refusal, external callback refusal and provider rejection routing", a
   const cancel = await request.get("/auth-error?error=OAuthCallbackError", { maxRedirects: 0 });
   expect(cancel.headers().location).toMatch(/\/sign-in\?state=cancelled$/);
 });
+
+for(const height of [640,700])for(const theme of ['light','dark'] as const){
+ test(`named option A sign-in keeps Google position ${height} ${theme}`,async({page})=>{
+  await page.setViewportSize({width:390,height});await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
+  for(const state of ['', '?state=network-error']){
+   await page.goto('/sign-in'+state);await page.evaluate(()=>document.fonts.ready);
+   const names=page.locator('.sign-in-print .print-display-label');await expect(names).toHaveCount(8);for(const n of await names.all())await expect(n).toBeVisible();
+   expect(await page.locator('.sign-in-print [data-called-out=true]').count()).toBeGreaterThan(0);
+   const positions=await page.evaluate(()=>{
+    const current=document.querySelector('.sign-in-print')!,parent=current.parentNode!;
+    const now=document.querySelector('.google-button')!.getBoundingClientRect().top;
+    const old=document.createElement('figure');old.className='fingerprint-sample';old.innerHTML='<svg width="160" height="160" aria-hidden="true"></svg><figcaption>Lagavulin 16 · fingerprint from 104 sample tastings</figcaption>';
+    parent.replaceChild(old,current);const before=document.querySelector('.google-button')!.getBoundingClientRect().top;parent.replaceChild(current,old);
+    return {now,before};
+   });
+   expect(positions.now).toBeLessThanOrEqual(positions.before+.5);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+  }
+ });
+}

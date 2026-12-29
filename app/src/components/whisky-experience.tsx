@@ -2,6 +2,7 @@
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { PHASES, originalPost, type Phase, type Family, dominantFamily, type WhiskyData } from "../lib/whisky-data";
+import { ratingText } from "../lib/pooled-rating";
 import { Fingerprint, FamilyBreakdown, familyButtonId, type PrintSelection } from "./flavour-profile";
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; paged?: boolean }) {
@@ -24,19 +25,17 @@ export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; pa
       <header className="whisky-hero">
         <p className="eyebrow whisky-facts">{data.facts.join(" · ") || "Expression profile"}</p>
         <h1>{data.name}</h1>
-        <Fingerprint data={data} phase={phase} selection={selection} onSelect={select} />
+        <div id="whisky-fingerprint" className="hero-print" tabIndex={-1}><Fingerprint data={data} phase={phase} selection={selection} onSelect={select} showDetails={false} /></div>
         {!!top.length && <p className="top-descriptors">{top.map((r)=>r.label).join(" · ")}</p>}
-        {data.phases.nose.total > 0 && <p className="hero-evidence"><span className="family-word">{dominant.charAt(0).toUpperCase()+dominant.slice(1)} on the nose:</span> <span className="number">{data.phases.nose.families[dominant]} of {data.phases.nose.total}</span> tastings mention it.</p>}
-        <p className="subtle">{number(data.tastingCount)} Reddit tastings form this profile.</p>
+        {data.phases.nose.total > 0 && <p className="hero-evidence"><span className="family-word">{dominant.charAt(0).toUpperCase()+dominant.slice(1)} to the core:</span> <span className="number">{data.phases.nose.families[dominant]} of {data.phases.nose.total}</span> tastings mention it on the nose.</p>}
+        <div className="pooled-rating" role="group" aria-label="Whisky rating">
+          {data.pooledRating ? <><p className="pooled-rating-value">{ratingText(data.pooledRating.value)}<span> / 5</span></p><p className="subtle">based on {number(data.pooledRating.n)} {data.pooledRating.n===1?"rating":"ratings"}</p></> : <p className="subtle">No ratings yet</p>}
+        </div>
         {data.tastingCount < 5 && <p className="early-read" role="status">Early read: {number(data.tastingCount)} {data.tastingCount===1 ? "tasting" : "tastings"}. A small evidence base.</p>}
 
       </header>
       <div className="whisky-detail">
-        <section className="whisky-section" aria-labelledby="ratings-title"><h2 id="ratings-title">What people think</h2>
-          {data.ratings.length ? <div className="rating-scales">{data.ratings.map((rating)=><div key={`${rating.scale_min}:${rating.scale_max}`} className="rating-summary"><p className="rating-number">{number(rating.mean)} <span>on {number(rating.scale_min)}–{number(rating.scale_max)}</span></p><p>{number(rating.n)} Reddit ratings · mean<br/>Median {number(rating.median)} on the same scale</p></div>)}</div> : <p className="subtle">No accepted ratings yet.</p>}
-          {!!data.ratings.length && <p className="subtle">Each original rating scale stays separate.</p>}
-        </section>
-        <FamilyBreakdown data={data} phase={phase} open={open} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />
+        <FamilyBreakdown data={data} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />
         <section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><h2 id="tastings-title">At the table</h2><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
           {!data.reviews.length && <p>No tastings on this page.</p>}
           {data.reviews.map(({doc,release}) => {

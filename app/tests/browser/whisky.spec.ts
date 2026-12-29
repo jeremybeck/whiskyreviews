@@ -12,12 +12,14 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
    await context.addCookies([{name:cookie,value:token,url:"http://localhost:3192",httpOnly:true,sameSite:"Lax"}]);
   });
   test.afterEach(async({page})=>{expect(browserErrors.get(page)).toEqual([]);});
-  for (const [id,heading] of [["fixture-expression-a","Synthetic Oak"],["fixture-early","Synthetic Oak"],["fixture-no-ratings","Synthetic Oak"],["fixture-not-loaded","Catalog not loaded yet."],["unknown","Whisky not found."],["fixture-error","Couldn’t load this whisky."]]) {
+  for (const [id,heading] of [["fixture-expression-a","Synthetic Oak"],["fixture-early","Synthetic Oak"],["fixture-no-ratings","Synthetic Oak"],["fixture-one-rating","Synthetic Oak"],["fixture-unknown-release","Synthetic Oak"],["fixture-not-loaded","Catalog not loaded yet."],["unknown","Whisky not found."],["fixture-error","Couldn’t load this whisky."]]) {
    test(`${id} layout and accessibility`,async({page},info)=>{
     await page.goto(`/whisky/${id}`);await expect(page.getByRole("heading",{name:heading,exact:true})).toBeVisible();
     if(id==="fixture-expression-a"){
-     await expect(page.getByText("14 Reddit tastings form this profile.")).toBeVisible();
-     await expect(page.locator('.rating-summary')).toHaveCount(2);await expect(page.locator('.tasting-row')).toHaveCount(10);
+     await expect(page.getByText("14 tastings form this fingerprint. Each phase has its own reading.")).toBeVisible();
+     await expect(page.getByRole('group',{name:'Whisky rating'})).toHaveText('4.0 / 5based on 2 ratings');
+     await expect(page.locator('.tasting-row').filter({hasText:'80 on 0–100'})).toHaveCount(1);
+     await expect(page.locator('.tasting-row').filter({hasText:'8 on 0–10'})).toHaveCount(1);await expect(page.locator('.tasting-row')).toHaveCount(10);
      await expect(page.getByTestId("phase-base")).toHaveText("12 tastings describe the nose.");
      await page.getByRole("button",{name:"Palate",exact:true}).click();await expect(page.getByTestId("phase-base")).toHaveText("11 tastings describe the palate.");
      await page.getByRole("button",{name:"Floral fingerprint, Palate",exact:true}).click();
@@ -34,7 +36,16 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
      await page.locator('[data-family-row="peaty"] button').click();await expect(page.locator('[data-concept="peaty.smoky_burnt.smoke"]')).toContainText("2 of 3");
      await expect(page.locator('[data-mention-bar]')).toHaveCount(0);
     }
-    if(id==="fixture-no-ratings")await expect(page.getByText("No accepted ratings yet.")).toBeVisible();
+    if(id==="fixture-no-ratings")await expect(page.getByText("No ratings yet",{exact:true})).toBeVisible();
+    if(id==="fixture-one-rating")await expect(page.getByText("based on 1 rating",{exact:true})).toBeVisible();
+    if(id==="fixture-unknown-release")await expect(page.locator('.tasting-row').filter({hasText:'Batch Fixture'})).toHaveCount(0);
+    if(!['fixture-not-loaded','unknown','fixture-error'].includes(id)){
+      await expect(page.getByRole('heading',{name:'What people think',exact:true})).toHaveCount(0);
+      await expect(page.locator('.whisky-hero .print-caption')).toHaveCount(0);
+      await expect(page.locator('.whisky-hero')).not.toContainText(/Median|on 0–100|Each original rating scale stays separate/);
+      await expect(page.getByRole('button',{name:/Write a tasting|Saved|Wishlist/})).toHaveCount(0);
+      expect(await page.locator('.whisky-hero').evaluate(e=>{const selectors=['h1','.hero-print','.top-descriptors','.hero-evidence','.pooled-rating'];const nodes=selectors.map(s=>e.querySelector(s)).filter(Boolean) as Element[];return nodes.every((n,i)=>!i || !!(nodes[i-1].compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING));})).toBe(true);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await page.screenshot({path:info.outputPath(`${id}.png`),fullPage:true});
@@ -61,11 +72,14 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
    await expect(page.getByTestId('phase-base')).toHaveText('11 tastings describe the palate.');
    await expect(peat).toHaveAttribute('aria-expanded','true');await expect(peat).toBeFocused();
    await expect(page.locator('.print-selection')).toContainText('Peaty · Palate:');
+   await expect(page.locator('.print-selection')).toBeInViewport();
+   const back=page.getByRole('link',{name:'Back to fingerprint',exact:true});await expect(back).toBeInViewport();
    await expect(page.locator('.zero-families')).toHaveText('Not mentioned on the palate: Feinty, Sulphury.');
    await expect(page.locator('[data-cell-phase="nose"][data-called-out="true"]')).toHaveCount(3);
    for(const b of await page.locator('.print-label').all()){const box=await b.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);}
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
    await page.screenshot({path:info.outputPath('expanded-family.png'),fullPage:true});
+   await back.click();await expect(page.locator('#whisky-fingerprint')).toBeFocused();await expect(page.locator('#whisky-fingerprint')).toBeInViewport();
   });
   test("all-zero families remain neutral and name selection announces no row",async({page})=>{
    await page.goto('/whisky/fixture-zero');await expect(page.locator('[data-family-row]')).toHaveCount(0);

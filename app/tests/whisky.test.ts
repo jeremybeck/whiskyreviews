@@ -49,3 +49,10 @@ test("page query timeout is bounded and leaves no reusable aborted transaction",
  finally{await lock.query("ROLLBACK");lock.release();}
  assert.equal((await readWhisky(pool,"fixture-expression-a")).state,"ready");
 }));
+
+test("invalid rating aggregate in a stored profile fails in loader",real,async()=>database(async(pool)=>{
+ for(const rating of [{scale_min:10,scale_max:0,mean:5,n:1},{scale_min:0,scale_max:100,mean:80,n:0},{scale_min:0,scale_max:100,n:1}]){
+  await pool.query("UPDATE catalog_expression SET profile=jsonb_set(profile,'{ratings}',$1::jsonb)",[JSON.stringify([rating])]);
+  assert.deepEqual(await readWhisky(pool,'fixture-expression-a'),{state:'error'});
+ }
+}));

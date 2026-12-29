@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { poolRatings, type PooledRating } from "./pooled-rating.ts";
 import { CATALOG_SCHEMA_VERSION } from "./catalog-version.ts";
 
 export const FAMILIES = ["fruity", "floral", "peaty", "cereal", "woody", "feinty", "spicy", "sulphury"] as const;
@@ -15,7 +16,7 @@ export interface Evidence { id: string; label: string; level: string; family: Fa
 export interface PhaseData { total: number; families: Record<Family, number>; notes: Evidence[] }
 export interface WhiskyData {
   id: string; name: string; facts: string[]; tastingCount: number; phases: Record<Phase, PhaseData>;
-  ratings: RatingSummary[]; reviews: { doc: ReviewDoc; release: Record<string, unknown> | null }[];
+  pooledRating: PooledRating | null; ratings: RatingSummary[]; reviews: { doc: ReviewDoc; release: Record<string, unknown> | null }[];
   labels: Record<string, string>; hasMore: boolean; nextCursor: string | null;
 }
 export type WhiskyResult = { state: "ready"; whisky: WhiskyData; requestedId: string } | { state: "not_loaded" | "not_found" | "error" };
@@ -39,7 +40,7 @@ export function projectWhisky(row: ExpressionRow, concepts: Concept[], reviews: 
   if (row.card.age_status === "nas") facts.unshift("No age statement");
   facts.push(...row.card.producers.map((p) => `${p.display_name} · ${p.role}`));
   return { id: row.expression_id, name: row.display_name, facts, tastingCount: row.review_count, phases,
-    ratings: row.profile.ratings, reviews: reviews.slice(0, REVIEW_PAGE_SIZE),
+    pooledRating: poolRatings(row.profile.ratings), ratings: row.profile.ratings, reviews: reviews.slice(0, REVIEW_PAGE_SIZE),
     labels: Object.fromEntries(concepts.map((c) => [c.concept_id, c.label])),
     hasMore: reviews.length > REVIEW_PAGE_SIZE, nextCursor: reviews.length > REVIEW_PAGE_SIZE ? reviews[REVIEW_PAGE_SIZE - 1].doc.review_id : null };
 }

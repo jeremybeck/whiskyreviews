@@ -12,19 +12,21 @@ function cellPath(i: number, [inner,outer]: readonly [number,number]) {
   return `M ${point(outer,start)} A ${outer} ${outer} 0 0 1 ${point(outer,end)} L ${point(inner,end)} A ${inner} ${inner} 0 0 0 ${point(inner,start)} Z`;
 }
 export interface PrintSelection { family:Family; phase:Phase }
-export function Fingerprint({data,phase,selection,onSelect,highlight,onHover,renderFamilyLabel}:{
-  data:WhiskyData;phase:Phase;selection:PrintSelection|null;onSelect:(family:Family,phase:Phase)=>void;
+export function Fingerprint({data,phase="nose",selection=null,onSelect,highlight,onHover,renderFamilyLabel,size=216,names=true,showDetails=true}:{
+  data:WhiskyData;phase?:Phase;selection?:PrintSelection|null;onSelect?:(family:Family,phase:Phase)=>void;
+  size?:number;names?:boolean;showDetails?:boolean;
   highlight?:Family;onHover?:(family:Family,phase:Phase)=>void;
   renderFamilyLabel?:(family:Family,style:CSSProperties)=>ReactNode;
 }) {
+  const actualSize=Math.max(24,Math.min(216,size)),labelled=names && actualSize>64,details=showDetails && actualSize>64;
   const pointer=(event:PointerEvent<SVGSVGElement>)=>{
     const target=event.target instanceof Element ? event.target.closest<SVGElement>("[data-cell-family]") : null;
     const family=target?.dataset.cellFamily as Family|undefined,p=target?.dataset.cellPhase as Phase|undefined;
-    if(family && p)onSelect(family,p);
+    if(family && p)onSelect?.(family,p);
   };
-  return <figure className="whisky-print labelled-print">
-    <div className="print-frame">
-      <svg viewBox="-50 -50 100 100" width="216" height="216" role="img" onPointerUp={pointer} onPointerMove={onHover ? event=>{
+  return <figure className={`whisky-print ${labelled ? "labelled-print" : "compact-print"}`}>
+    <div className="print-frame" style={{width:labelled?actualSize+112:actualSize}}>
+      <svg viewBox="-50 -50 100 100" width={actualSize} height={actualSize} style={{maxWidth:labelled?"calc(100% - 100px)":"100%"}} role="img" onPointerUp={onSelect && actualSize>64 ? pointer : undefined} onPointerMove={onHover ? event=>{
         if(event.pointerType!=="mouse" || !window.matchMedia("(hover: hover) and (pointer: fine)").matches)return;
         const target=event.target instanceof Element ? event.target.closest<SVGElement>("[data-cell-family]") : null;
         if(target)onHover(target.dataset.cellFamily as Family,target.dataset.cellPhase as Phase);
@@ -40,20 +42,20 @@ export function Fingerprint({data,phase,selection,onSelect,highlight,onHover,ren
         }))}
         {data.tastingCount>0 && data.tastingCount<5 && <circle r="49" fill="none" stroke="var(--foreground)" strokeWidth=".6" strokeDasharray="2 2" />}
       </svg>
-      {FAMILIES.map((family,i)=>renderFamilyLabel ? <Fragment key={family}>{renderFamilyLabel(family,{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`})}</Fragment> : <button type="button" key={family} className="print-label" aria-label={`${titleCase(family)} fingerprint, ${titleCase(phase)}`} aria-pressed={selection?.family===family} style={{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`} as CSSProperties} onClick={()=>onSelect(family,phase)}>{titleCase(family)}</button>)}
+      {labelled && FAMILIES.map((family,i)=>!onSelect ? <span key={family} className="print-label print-display-label" style={{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`}}>{titleCase(family)}</span> : renderFamilyLabel ? <Fragment key={family}>{renderFamilyLabel(family,{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`})}</Fragment> : <button type="button" key={family} className="print-label" aria-label={`${titleCase(family)} fingerprint, ${titleCase(phase)}`} aria-pressed={selection?.family===family} style={{left:`${50+40*Math.sin(i/8*Math.PI*2)}%`,top:`${50-40*Math.cos(i/8*Math.PI*2)}%`} as CSSProperties} onClick={()=>onSelect?.(family,phase)}>{titleCase(family)}</button>)}
     </div>
-    <figcaption className="print-caption">
+    {details && <figcaption className="print-caption">
       <p>Outer ring nose · middle palate · inner finish. Coloured: up to three families per phase that at least a quarter of tastings mention. Tap a family for its counts.</p>
       <dl className="print-totals">{PHASES.map(p=><div key={p}><dt>{titleCase(p)}</dt><dd>{number(data.phases[p].total)} tastings</dd></div>)}</dl>
       {selection && <p role="status" className="print-selection">{titleCase(selection.family)} · {titleCase(selection.phase)}: <strong>{number(data.phases[selection.phase].families[selection.family])} of {number(data.phases[selection.phase].total)}</strong> tastings. {data.phases[selection.phase].families[selection.family]>0 ? "Family breakdown opened below." : `Not mentioned on the ${selection.phase}.`}</p>}
-    </figcaption>
+    </figcaption>}
   </figure>;
 }
 export const familyButtonId=(phase:Phase,family:Family)=>`breakdown-${phase}-${family}`;
 function MentionBar({count,total}:{count:number;total:number}) {
   return <span className="mention-track" data-mention-bar aria-hidden="true"><span style={{width:`${total ? count/total*100 : 0}%`}} /></span>;
 }
-export function FamilyBreakdown({data,phase,open,onPhaseChange,onOpenChange}:{data:WhiskyData;phase:Phase;open:Family|null;onPhaseChange:(p:Phase)=>void;onOpenChange:(f:Family|null)=>void}) {
+export function FamilyBreakdown({data,phase,open,selection,onPhaseChange,onOpenChange}:{data:WhiskyData;phase:Phase;open:Family|null;selection?:PrintSelection|null;onPhaseChange:(p:Phase)=>void;onOpenChange:(f:Family|null)=>void}) {
   const evidence=data.phases[phase],early=evidence.total>0&&evidence.total<5;
   const ranked=rankedFamilies(evidence).filter(f=>evidence.families[f]>0),zero=FAMILIES.filter(f=>evidence.families[f]===0);
   return <section aria-labelledby="inside-title" className="whisky-section family-breakdown">
@@ -61,6 +63,7 @@ export function FamilyBreakdown({data,phase,open,onPhaseChange,onOpenChange}:{da
     <div className="phase-tabs" role="group" aria-label="Family breakdown phase">{PHASES.map(p=><button type="button" key={p} aria-pressed={phase===p} onClick={()=>onPhaseChange(p)}>{titleCase(p)}</button>)}</div>
     <p className="evidence-base" data-testid="phase-base">{early ? `Early read: ${number(evidence.total)} tastings` : `${number(evidence.total)} tastings describe the ${phase}.`}</p>
     {!ranked.length && <p className="subtle">No flavour mentions on the {phase} yet.</p>}
+    {selection && <p role="status" className="print-selection breakdown-selection">{titleCase(selection.family)} · {titleCase(selection.phase)}: <strong>{number(data.phases[selection.phase].families[selection.family])} of {number(data.phases[selection.phase].total)}</strong> tastings. {data.phases[selection.phase].families[selection.family]>0 ? "Family breakdown opened below." : `Not mentioned on the ${selection.phase}.`} <a href="#whisky-fingerprint" onClick={()=>document.getElementById("whisky-fingerprint")?.focus()}>Back to fingerprint</a></p>}
     <div className="family-rows">{ranked.map(family=>{
       const expanded=open===family,buttonId=familyButtonId(phase,family),panelId=`${buttonId}-panel`,groups=familyGroups(evidence,family),other=familyOtherNotes(evidence,family);
       return <div key={family} data-family-row={family} className="family-row">
@@ -81,5 +84,6 @@ export function FamilyBreakdown({data,phase,open,onPhaseChange,onOpenChange}:{da
     {!!zero.length && <p className="subtle zero-families">Not mentioned on the {phase}: {zero.map(titleCase).join(", ")}.</p>}
     {evidence.notes.some(n=>n.family===null) && <details className="other-observations"><summary>Other observations · kept separate from the eight families</summary><ul>{evidence.notes.filter(n=>n.family===null).map(n=><li key={n.id}>{n.label} <span className="number">{number(n.count)} of {number(evidence.total)}</span></li>)}</ul></details>}
     <p className="subtle">One tasting can mention more than one note.</p>
+    <p className="subtle">{number(data.tastingCount)} tastings form this fingerprint. Each phase has its own reading.</p>
   </section>;
 }

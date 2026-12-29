@@ -12,7 +12,7 @@ function samplePhase(index:number):PhaseData {
 export const guideSample: WhiskyData = {
   id:"illustrative-sample",name:"a sample whisky",facts:[],tastingCount:104,
   phases:{nose:samplePhase(0),palate:samplePhase(1),finish:samplePhase(2)},
-  ratings:[],reviews:[],labels:{},hasMore:false,nextCursor:null,
+  pooledRating:null,ratings:[],reviews:[],labels:{},hasMore:false,nextCursor:null,
 };
 
 // Only the current product's local whisky pages (or Home) can be a return target.

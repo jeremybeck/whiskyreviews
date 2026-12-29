@@ -13,17 +13,25 @@ ID. Missing/ambiguous names omit that link. Browse/search remain future work.
 
 The hero and fixed eight-family by three-phase wheel use the stored expression
 profile. Nose is outside, palate middle, finish inside. Counts and phase-specific
-denominators are displayed; family/group bars and descriptor tag counts use stored rolled counts,
+denominators are displayed in the breakdown; the clean header omits caption and phase totals. Family/group bars and descriptor tag counts use stored rolled counts,
 not sums of child counts. A tasting may mention several notes. Other/unknown
 observations remain separate from the eight-family wheel. Facts are only stated
 catalog attributes, age and producer roles. Unknown release fields are omitted;
 known batch/year/strength facts accompany the corresponding tasting only.
 
-Accepted Reddit mean/median summaries stay on their original scales, each with
-its rating count and scale bounds. Individual ratings use that same original
-scale. Display formatting rounds to at most two decimal places; no normalized
-score is pooled or presented as an original-scale mean. No friend scores,
-recommendations, write/save/wishlist actions or invented bottle strength are shown.
+The hero presents one accepted archive rating on /5, with its accepted-rating count.
+It weights each explicitly known scale aggregate by n after linear normalization:
+Σ n × ((mean − minimum) / (maximum − minimum) × 5) / Σ n. The pure pool returns
+an unrounded value; only presentation rounds half up to one decimal. Decimal
+fractions avoid binary tie-rounding quirks. Empty ratings show No ratings yet;
+one uses based on 1 rating. Invalid bounds, means or counts fail in the loader
+rather than rendering a number. Friends' scores are not included.
+
+Stored/exported summaries and each tasting's score retain their original scales.
+No exporter, importer, schema, catalog query or source rating is changed. The
+pooled header deliberately replaces the earlier per-scale mean/median block,
+under Jeremy's slice2f authorization; it is not presented as an original-scale mean.
+No recommendations, write/save/wishlist actions or invented bottle strength are shown.
 
 Fewer than five tastings shows an early-read label. Empty catalog, unknown ID,
 loading and unavailable states have distinct copy. Errors expose no database
@@ -143,3 +151,30 @@ Got it returns to the local whisky URL supplied by the entry, preserving paginat
 
 
 Guide R2 (Director decision qitem-20261229025349-4e58c3d7) restores the exact approved illustrative phase/family counts from a89a1ec. Fine-pointer hover previews a family; clicking pins it, leaving keeps it open, and a second click closes it. Close, outside press and Escape dismiss a pinned dialog. A deliberate click or keyboard opening reveals the below-caption desktop dialog with nearest-edge scrolling; hover alone does not force desktop scrolling. Phone opening still aligns the print column so the whole print stays visible. The existing Georgia/system fonts and entry-link typography remain accepted differences from the design specimens.
+
+
+## Clean header and shared print (slice 2f)
+
+Source: approved main06 at design-system de82fb765ddc158b222ecc046acacbe46bb16d33.
+Order is facts/name, named print without explanatory caption/totals, existing
+flavour words and underlined sensory count, then the /5 rating and accepted-rating
+count. There is no empty What people think section while friend data is absent.
+Write/Saved/Wishlist remain hidden until their slices exist. The guide keeps its
+explanatory caption/totals. The same optionA component renders all built prints;
+large prints carry names and sizes64orbelow are colour-only. Sign-in uses a compact
+named layout whose full block is no taller than the prior illustration. Tests
+compare the Google-button position with the prior geometry at short phone heights.
+
+After a family tap, the breakdown carries a sticky short family/phase/count line
+and Back to fingerprint link, with focus on the expanded family button. This keeps
+the selection and return route visible after scrolling. The print itself remains
+keyboard-operable and the source-scale tasting rows are unchanged. A future
+Write-a-tasting slice must verify safe bottom clearance/sticky reachability on
+short phones; no dead action is added now. Desktop720high scrolling remains an
+accepted design trade-off.
+
+The aggregate-only local bundle report records the input hash, denominator and
+numeric rating/count histograms. It checks the pure loader projection against
+independent Decimal arithmetic without importing the real bundle or querying the
+owner's database. Six catalog expressions are absent from the available705-row
+export; do not describe that histogram as covering all711catalog expressions.
