@@ -13,5 +13,5 @@ export default async function WhiskyPage({ params, searchParams }: { params: Pro
   if (result.state === "not_found") notFound();
   if (result.state !== "ready") return <WhiskyState kind={result.state} from={from} />;
   if (result.whisky.id !== id){const query=new URLSearchParams();if(cursor)query.set('after',cursor);if(rawFrom)query.set('from',from);redirect(`/whisky/${encodeURIComponent(result.whisky.id)}${query.size?'?'+query:''}`);}
-  return <WhiskyView data={result.whisky} paged={!!cursor} from={from} />;
+  return <WhiskyView data={result.whisky} paged={!!cursor} pageCursor={cursor} from={from} />;
 }

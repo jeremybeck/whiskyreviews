@@ -82,6 +82,9 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   const member = { ...proxy, cookie: `${sessionCookie}=${sessionToken}` };
   const anonymous = await fetch(base + "/whisky/fixture-expression-a", { headers:proxy,redirect:"manual" });
   assert.equal(anonymous.status,307);assert.equal(anonymous.headers.get("location"),"/sign-in");
+  const anonymousTastings=await fetch(base+'/whisky/fixture-expression-a/tastings',{headers:proxy,redirect:'manual'});
+  assert.equal(anonymousTastings.status,307);assert.equal(anonymousTastings.headers.get('location'),'/sign-in');
+  const notLoadedTastings=await(await fetch(base+'/whisky/fixture-expression-a/tastings',{headers:member})).text();assert.ok(notLoadedTastings.includes('Catalog not loaded yet.'));
   const anonymousGuide=await fetch(base+"/fingerprint-guide",{headers:proxy,redirect:"manual"});
   assert.equal(anonymousGuide.status,307);assert.equal(anonymousGuide.headers.get("location"),"/sign-in");
   const guide=await (await fetch(base+"/fingerprint-guide?from=%2Fwhisky%2Ffixture-expression-a%3Fafter%3Dfixture-review-009%23tastings",{headers:member})).text();
@@ -101,6 +104,16 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   assert.ok(rendered.includes("More tastings"));
   const more = await (await fetch(base + "/whisky/fixture-expression-a?after=fixture-review-009", {headers:member})).text();
   assert.equal((more.match(/class="tasting-row"/g) ?? []).length,4);
+  for(const filter of ['', '?source=reddit']){
+    const all=await(await fetch(base+'/whisky/fixture-expression-a/tastings'+filter,{headers:member})).text();
+    assert.ok(all.includes('Every glass tells a story.') && all.includes('14 tastings · Reddit archive'));assert.equal((all.match(/class="tasting-row"/g)??[]).length,10);
+    const text=all.replace(/<!--.*?-->/g,'');assert.ok(text.includes('80 on 0–100') && text.includes('8 on 0–10')); assert.ok(!all.includes('Friends'));
+  }
+  const allMore=await(await fetch(base+'/whisky/fixture-expression-a/tastings?source=reddit&after=fixture-review-009&backAfter=fixture-review-009&from=%2Fsearch%3Fq%3Doak',{headers:member})).text();
+  assert.equal((allMore.match(/class="tasting-row"/g)??[]).length,4);assert.ok(allMore.includes('after=fixture-review-009&amp;from=%2Fsearch%3Fq%3Doak#tastings'));
+  const oldTastings=await fetch(base+'/whisky/fixture-old-a/tastings?source=reddit&after=fixture-review-009&backAfter=fixture-review-009',{headers:member,redirect:'manual'});
+  const oldTastingsBody=await oldTastings.text();assert.ok((oldTastings.headers.get('location')??oldTastingsBody).includes('/whisky/fixture-expression-a/tastings?source=reddit'));
+  assert.ok((await(await fetch(base+'/whisky/unknown/tastings',{headers:member})).text()).includes('Whisky not found.'));
   const oldPage = await fetch(base + "/whisky/fixture-old-a", {headers:member,redirect:"manual"});
   const oldBody = await oldPage.text();
   assert.ok(oldPage.headers.get("location") === "/whisky/fixture-expression-a" || oldBody.includes("/whisky/fixture-expression-a"));
@@ -108,6 +121,7 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   await fixturePool.query("INSERT INTO catalog_redirect VALUES ('expression','fixture-cycle','fixture-old-a','synthetic-history')");
   await fixturePool.query("UPDATE catalog_redirect SET target_id='fixture-cycle' WHERE source_id='fixture-old-a'");
   assert.ok((await (await fetch(base + "/whisky/fixture-old-a",{headers:member})).text()).includes("Couldn’t load this whisky."));
+  assert.ok((await(await fetch(base+'/whisky/fixture-old-a/tastings',{headers:member})).text()).includes('Couldn’t load tastings.'));
   await fixturePool.query("UPDATE catalog_expression SET name_key='lagavulin 16'");
   const home = await (await fetch(base+"/",{headers:member})).text();
   assert.ok(home.includes("your kind of whisky?"));
