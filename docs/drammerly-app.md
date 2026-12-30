@@ -8,7 +8,7 @@ See [catalog import operations](drammerly-catalog-import.md) for bootstrap order
 
 ## Render configuration
 
-- Branch: **`feature/drammerly-app`**; Blueprint: **`render.yaml`** at repo root.
+- Branch: **`main`** (deploys on merge to main); Blueprint: **`render.yaml`** at repo root.
 - Web service `drammerly`, root directory `app`, build `npm ci && npm run build`,
   pre-deploy `npm run db:migrate`, start `npm start`; health `/api/health`.
 - Database `drammerly-db`: paid `0.1c-256mb`, the smallest current paid resource
