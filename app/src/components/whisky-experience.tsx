@@ -5,6 +5,7 @@ import { PHASES, type Phase, type Family, dominantFamily, type WhiskyData } from
 import { catalogFrom } from "../lib/catalog-navigation";
 import { ratingText } from "../lib/pooled-rating";
 import { Fingerprint, FamilyBreakdown, familyButtonId, type PrintSelection } from "./flavour-profile";
+import { SimilarWhiskies } from "./similar-whiskies";
 import { TastingRows } from "./tasting-rows";
 import { allTastingsUrl } from "../lib/tastings-navigation";
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -46,6 +47,7 @@ export function WhiskyExperience({ data, paged = false, from="/", pageCursor="" 
           <TastingRows data={data}/>
           <nav className="tasting-pagination" aria-label="Tasting pages">{paged && <Link href={tastingHref()}>First tastings</Link>}{data.hasMore && <Link href={tastingHref(data.nextCursor!)}>More tastings →</Link>}</nav>
         </section>}
+        <SimilarWhiskies rows={data.related}/>
       </div>
     </div>
   </main>;

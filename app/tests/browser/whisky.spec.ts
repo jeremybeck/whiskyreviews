@@ -55,11 +55,10 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
     }
    });
   }
-  test("ranked families, ties, one disclosure, keyboard and print phase selection",async({page},info)=>{
+  test("ranked families, ties, one disclosure, keyboard and print phase selection",async({page})=>{
    await page.goto("/whisky/fixture-ranking");await expect(page.getByTestId("phase-base")).toHaveText("12 tastings describe the nose.");
    expect(await page.locator('[data-family-row]').evaluateAll(rows=>rows.map(r=>r.getAttribute('data-family-row')))).toEqual(["peaty","fruity","floral","spicy","woody","cereal"]);
    await expect(page.locator('.family-trigger[aria-expanded="true"]')).toHaveCount(0);
-   await page.screenshot({path:info.outputPath("closed-families.png"),fullPage:true});
    // Verify interactive hydration through an observable phase change before focusing SSR buttons.
    await page.getByRole('button',{name:'Palate',exact:true}).click();await expect(page.getByTestId('phase-base')).toHaveText('11 tastings describe the palate.');
    await page.getByRole('button',{name:'Nose',exact:true}).click();await expect(page.getByTestId('phase-base')).toHaveText('12 tastings describe the nose.');
@@ -68,17 +67,16 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
    expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
    const fruity=page.locator('[data-family-row="fruity"] button');await fruity.focus();await page.keyboard.press('Space');await expect(fruity).toHaveAttribute('aria-expanded','true');await expect(peat).toHaveAttribute('aria-expanded','false');
    await page.keyboard.press('Space');await expect(fruity).toHaveAttribute('aria-expanded','false');
-   await page.locator('[data-cell-family="peaty"][data-cell-phase="palate"]').click();
+   await page.locator('.hero-print [data-cell-family="peaty"][data-cell-phase="palate"]').click();
    await expect(page.getByTestId('phase-base')).toHaveText('11 tastings describe the palate.');
    await expect(peat).toHaveAttribute('aria-expanded','true');await expect(peat).toBeFocused();
    await expect(page.locator('.print-selection')).toContainText('Peaty · Palate:');
    await expect(page.locator('.print-selection')).toBeInViewport();
    const back=page.getByRole('link',{name:'Back to fingerprint',exact:true});await expect(back).toBeInViewport();
    await expect(page.locator('.zero-families')).toHaveText('Not mentioned on the palate: Feinty, Sulphury.');
-   await expect(page.locator('[data-cell-phase="nose"][data-called-out="true"]')).toHaveCount(3);
+   await expect(page.locator('.hero-print [data-cell-phase="nose"][data-called-out="true"]')).toHaveCount(3);
    for(const b of await page.locator('.print-label').all()){const box=await b.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);}
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
-   await page.screenshot({path:info.outputPath('expanded-family.png'),fullPage:true});
    await back.click();await expect(page.locator('#whisky-fingerprint')).toBeFocused();await expect(page.locator('#whisky-fingerprint')).toBeInViewport();
   });
   test("all-zero families remain neutral and name selection announces no row",async({page})=>{

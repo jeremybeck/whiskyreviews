@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { poolRatings, type PooledRating } from "./pooled-rating.ts";
+import { readSimilarityIndex } from "./whisky-similarity-reader.ts";
+import { similarWhiskies, type Recommendation } from "./whisky-similarity.ts";
 import { CATALOG_SCHEMA_VERSION } from "./catalog-version.ts";
 
 export const FAMILIES = ["fruity", "floral", "peaty", "cereal", "woody", "feinty", "spicy", "sulphury"] as const;
@@ -15,6 +17,7 @@ export interface ReviewDoc { review_id: string; reviewer: string | null; permali
 export interface Evidence { id: string; label: string; level: string; family: Family | null; parent: string | null; count: number; directCount: number }
 export interface PhaseData { total: number; families: Record<Family, number>; notes: Evidence[] }
 export interface WhiskyData {
+  related?: Recommendation[];
   id: string; name: string; facts: string[]; tastingCount: number; phases: Record<Phase, PhaseData>;
   pooledRating: PooledRating | null; ratings: RatingSummary[]; reviews: { doc: ReviewDoc; release: Record<string, unknown> | null }[];
   labels: Record<string, string>; hasMore: boolean; nextCursor: string | null;
@@ -46,7 +49,7 @@ export function projectWhisky(row: ExpressionRow, concepts: Concept[], reviews: 
 }
 
 // All reads share one snapshot: a concurrent catalog replacement cannot mix generations.
-// Four data queries, independent of review count or redirect-chain length; at most 11 review docs.
+// Five data queries on a cold similarity cache (four warm), independent of review count or redirect-chain length; at most 11 review docs.
 export async function readWhisky(pool: Pool, id: string, cursor = ""): Promise<WhiskyResult> {
   if (!id || id.length > 256 || cursor.length > 256) return { state: "not_found" };
   let client: PoolClient | undefined;
@@ -55,7 +58,7 @@ export async function readWhisky(pool: Pool, id: string, cursor = ""): Promise<W
     client = await pool.connect();
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     await client.query("SET LOCAL statement_timeout = '2000ms'");
-    const meta = (await client.query("SELECT catalog_schema_version,ontology FROM catalog_meta WHERE singleton=true")).rows[0];
+    const meta = (await client.query("SELECT bundle_hash,catalog_schema_version,ontology FROM catalog_meta WHERE singleton=true")).rows[0];
     if (!meta) { await client.query("COMMIT"); failed = false; return { state: "not_loaded" }; }
     if (meta.catalog_schema_version !== CATALOG_SCHEMA_VERSION) throw new Error("Catalog unavailable");
     const resolved = (await client.query(`WITH RECURSIVE chain AS (
@@ -72,6 +75,8 @@ export async function readWhisky(pool: Pool, id: string, cursor = ""): Promise<W
       WHERE r.expression_id=$1 AND r.ordering_key > $2 ORDER BY r.ordering_key, r.review_id LIMIT $3`,
     [row.expression_id, cursor, REVIEW_PAGE_SIZE + 1])).rows as WhiskyData["reviews"];
     const whisky = projectWhisky(row, meta.ontology.concepts, reviews);
+    const index = await readSimilarityIndex(pool, client, meta.bundle_hash);
+    whisky.related = similarWhiskies({...whisky,meta:whisky.facts}, index);
     await client.query("COMMIT"); failed = false;
     return { state: "ready", whisky, requestedId: id };
   } catch { return { state: "error" }; }
