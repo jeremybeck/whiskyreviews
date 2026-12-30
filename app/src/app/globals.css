@@ -199,3 +199,26 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 
 /* Native input value controls Clear before, during and without hydration. */
 .catalog-search input:placeholder-shown ~ .catalog-clear,.catalog-search input:disabled ~ .catalog-clear { display:none; }
+
+/* The shared frame reserves no navigation space until a later authorized slice. */
+.app-shell { min-height:100svh; }
+.tastings-section-heading { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap; }
+.tastings-section-heading h2 { margin:0; }
+.tastings-backdrop { min-height:100svh;background:linear-gradient(color-mix(in srgb,var(--whisky-family) 16%,transparent),transparent 560px); }
+.all-tastings { max-width:640px;margin:0 auto;min-height:100svh;padding:24px 20px;display:flex;flex-direction:column;gap:28px; }
+.all-tastings > .catalog-back { align-self:flex-start;max-width:100%;overflow-wrap:anywhere; }
+.all-tastings-heading { display:flex;flex-direction:column;gap:8px; }
+.all-tastings-heading p,.all-tastings-heading h1 { margin:0; }
+.all-tastings-heading h1 { font-size:2.25rem;line-height:1.08;letter-spacing:-.025em; }
+.tasting-source { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--border); }
+.tasting-source a { min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--muted-foreground);border-bottom:2px solid transparent; }
+.tasting-source a[aria-current="page"] { color:var(--foreground);border-bottom-color:var(--foreground);font-weight:600; }
+.all-tastings .tasting-row { padding:12px 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere; }
+.all-tastings .tasting-row header { width:100%; }
+.all-tastings .tasting-row p,.all-tastings .tasting-row h3,.all-tastings .tasting-row blockquote { margin:0; }
+.all-tastings .tasting-picks { font-size:.875rem;margin:0; }
+.all-tastings .source-badge { border-color:color-mix(in srgb,var(--source-reddit) 40%,var(--border)); }
+.tasting-skeleton { height:64px;margin-top:16px;border-radius:8px;background:var(--border); }
+@media(min-width:768px){ .all-tastings-heading h1 { font-size:3rem; } }
+
+.all-tastings .source-badge { margin-top:0; }
