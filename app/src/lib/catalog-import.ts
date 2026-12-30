@@ -4,7 +4,10 @@ import { CATALOG_SCHEMA_VERSION, CatalogError, nameKey, parseBundle, resolveId, 
 export interface UserReference { table: string; column: string; kind: Kind }
 // Add every future user-table catalog ID column here. Naming convention:
 // expression_id/release_id, optionally prefixed (e.g. favorite_expression_id).
-export const USER_REFERENCES: readonly UserReference[] = [];
+export const USER_REFERENCES: readonly UserReference[] = [
+  {table:'tasting',column:'expression_id',kind:'expression'},
+  {table:'tasting',column:'release_id',kind:'release'},
+];
 const quote = (name: string) => '"' + name.replaceAll('"', '""') + '"';
 const phases = new Set(["nose", "palate", "finish"]);
 type IdentitySets = Record<Kind, Set<string>>;

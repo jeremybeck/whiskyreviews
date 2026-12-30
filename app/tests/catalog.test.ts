@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 import { initialize } from "../src/lib/store.ts";
 import { CatalogError, exporterHash, parseBundle, type Bundle, type BundleSource } from "../src/lib/catalog-contract.ts";
-import { importCatalog, assertUserReferenceRegistry, type UserReference } from "../src/lib/catalog-import.ts";
+import { importCatalog, USER_REFERENCES, assertUserReferenceRegistry, type UserReference } from "../src/lib/catalog-import.ts";
 import { importTls, importConnectionOptions } from "../src/lib/catalog-connection.ts";
 import { readCatalogStatus, catalogHealthResponse } from "../src/lib/catalog-status.ts";
 
@@ -130,7 +130,7 @@ test("exporter-flattened repeated merges retain immutable history and user refs;
   await importCatalog(pool, fixture);
   await pool.query("CREATE TABLE merge_favorite (expression_id text)");
   await pool.query("INSERT INTO merge_favorite VALUES ('fixture-old-a'),('fixture-expression-a')");
-  const registry: UserReference[] = [{ table: "merge_favorite", column: "expression_id", kind: "expression" }];
+  const registry: UserReference[] = [...USER_REFERENCES, { table: "merge_favorite", column: "expression_id", kind: "expression" }];
   function merge(id: string, prior: string[]) {
     return changed((b) => {
       b.expressions[0].expression_id = id; b.aliases[0].expression_id = id;
@@ -175,7 +175,7 @@ test("user-reference registry detects new migration columns, refuses unresolved 
   await pool.query("CREATE TABLE favorite (expression_id text, release_id text)");
   await pool.query("INSERT INTO favorite VALUES ('missing','fixture-release-a')");
   await assert.rejects(() => assertUserReferenceRegistry(pool), code("USER_REFERENCE_REGISTRY_INCOMPLETE"));
-  const registry: UserReference[] = [{ table: "favorite", column: "expression_id", kind: "expression" }, { table: "favorite", column: "release_id", kind: "release" }];
+  const registry: UserReference[] = [...USER_REFERENCES, { table: "favorite", column: "expression_id", kind: "expression" }, { table: "favorite", column: "release_id", kind: "release" }];
   await assert.rejects(() => importCatalog(pool, fixture, { userReferences: registry }), code("UNRESOLVED_ID"));
   await pool.query("UPDATE favorite SET expression_id = 'fixture-expression-a'");
   await pool.query("UPDATE favorite SET release_id = 'missing-release'");

@@ -43,7 +43,8 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
       await expect(page.getByRole('heading',{name:'What people think',exact:true})).toHaveCount(0);
       await expect(page.locator('.whisky-hero .print-caption')).toHaveCount(0);
       await expect(page.locator('.whisky-hero')).not.toContainText(/Median|on 0–100|Each original rating scale stays separate/);
-      await expect(page.getByRole('button',{name:/Write a tasting|Saved|Wishlist/})).toHaveCount(0);
+      await expect(page.getByRole('button',{name:'Write a tasting',exact:true})).toHaveCount(1);
+      await expect(page.getByRole('button',{name:/Saved|Wishlist/})).toHaveCount(0);
       expect(await page.locator('.whisky-hero').evaluate(e=>{const selectors=['h1','.hero-print','.top-descriptors','.hero-evidence','.pooled-rating'];const nodes=selectors.map(s=>e.querySelector(s)).filter(Boolean) as Element[];return nodes.every((n,i)=>!i || !!(nodes[i-1].compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING));})).toBe(true);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
