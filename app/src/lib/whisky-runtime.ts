@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { readWhisky, expressionByName } from "./whisky-data.ts";
 let pool: Pool | undefined;
-function pagePool(): Pool {
+export function pagePool(): Pool {
   if (!process.env.DATABASE_URL) throw new Error("Catalog unavailable");
   // Scoped to page reads. Existing auth/health pools and the importer are unchanged.
   if (!pool) { pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, connectionTimeoutMillis: 1500,

@@ -110,7 +110,10 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   assert.ok((await (await fetch(base + "/whisky/fixture-old-a",{headers:member})).text()).includes("Couldn’t load this whisky."));
   await fixturePool.query("UPDATE catalog_expression SET name_key='lagavulin 16'");
   const home = await (await fetch(base+"/",{headers:member})).text();
-  assert.ok(home.includes("Explore Lagavulin 16") && home.includes('/whisky/fixture-expression-a'));
+  assert.ok(home.includes("your kind of whisky?"));
+  assert.ok(home.includes('class="catalog-row"') && home.includes('/whisky/fixture-expression-a?from='));
+  for(const path of ["/","/search?q=Oak"]){const response=await fetch(base+path,{headers:proxy,redirect:"manual"});assert.equal(response.status,307);assert.equal(response.headers.get("location"),"/sign-in");}
+  const search=await (await fetch(base+"/search?q=Synthetic",{headers:member})).text();assert.ok(search.includes('class="catalog-row"') && search.includes("Search results"));
   await fixturePool.query("UPDATE catalog_meta SET catalog_schema_version=99");
   const drifted = await fetch(base + "/api/health");
   assert.equal(drifted.status, 503); assert.equal((await drifted.json()).catalog, "schema_mismatch");

@@ -5,9 +5,11 @@ checks authentication before the loading boundary streams; the page rechecks the
 session on navigation, including revoked invitations. Signed-out requests redirect
 to sign-in. No new authentication provider or user-write path is added.
 
-The signed-in home links to Lagavulin 16 only when a generic exact-name catalog
-lookup resolves uniquely. It uses the catalog name key, never a literal expression
-ID. Missing/ambiguous names omit that link. Browse/search remain future work.
+The signed-in home is Discover, with native GET search, family filters and
+bounded list pages. See [catalog browse/search](drammerly-catalog-browse.md).
+A validated relative from parameter returns to the same list, filter, page and
+scroll position; tasting pagination preserves it. Lower evidence/archive sections
+are omitted when their corresponding data is absent.
 
 ## Evidence and states
 

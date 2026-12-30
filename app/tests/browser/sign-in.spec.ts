@@ -53,7 +53,7 @@ test("fixture session home, sign out, axe, and revoked-session denial", async ({
     token: { sub: "google-fixture", email: "invited@example.test", name: "Stale name" } });
   await context.addCookies([{ name: cookie, value: token, url: "http://localhost:3192", httpOnly: true, sameSite: "Lax" }]);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Welcome, Alex." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What's your kind of whisky?" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("signed-in.png"), fullPage: true });
   await page.getByRole("button", { name: "Sign out" }).click();

@@ -1,6 +1,10 @@
 import { syntheticCatalog } from "./catalog-fixture.ts";
 import { projectWhisky, type WhiskyResult, type ExpressionRow, REVIEW_PAGE_SIZE } from "../../src/lib/whisky-data.ts";
 export async function fixtureWhisky(id: string, cursor: string): Promise<WhiskyResult> {
+  if(/^fixture-catalog-\d{3}$/.test(id)){
+    const {catalogWhisky}=await import('./fixture-catalog.ts');const i=Number(id.slice(-3));
+    return i<45?{state:'ready',requestedId:id,whisky:catalogWhisky(i)}:{state:'not_found'};
+  }
   if (id === "fixture-not-loaded") return { state:"not_loaded" };
   if (id === "fixture-error") return { state:"error" };
   if (!["fixture-expression-a","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero","fixture-one-rating","fixture-unknown-release"].includes(id)) return { state:"not_found" };

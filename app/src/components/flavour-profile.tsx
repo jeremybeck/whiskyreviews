@@ -13,7 +13,7 @@ function cellPath(i: number, [inner,outer]: readonly [number,number]) {
 }
 export interface PrintSelection { family:Family; phase:Phase }
 export function Fingerprint({data,phase="nose",selection=null,onSelect,highlight,onHover,renderFamilyLabel,size=216,names=true,showDetails=true}:{
-  data:WhiskyData;phase?:Phase;selection?:PrintSelection|null;onSelect?:(family:Family,phase:Phase)=>void;
+  data:Pick<WhiskyData,"name"|"phases"|"tastingCount">;phase?:Phase;selection?:PrintSelection|null;onSelect?:(family:Family,phase:Phase)=>void;
   size?:number;names?:boolean;showDetails?:boolean;
   highlight?:Family;onHover?:(family:Family,phase:Phase)=>void;
   renderFamilyLabel?:(family:Family,style:CSSProperties)=>ReactNode;

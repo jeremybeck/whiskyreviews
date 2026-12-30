@@ -2,10 +2,11 @@
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { PHASES, originalPost, type Phase, type Family, dominantFamily, type WhiskyData } from "../lib/whisky-data";
+import { catalogFrom } from "../lib/catalog-navigation";
 import { ratingText } from "../lib/pooled-rating";
 import { Fingerprint, FamilyBreakdown, familyButtonId, type PrintSelection } from "./flavour-profile";
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; paged?: boolean }) {
+export function WhiskyExperience({ data, paged = false, from="/" }: { data: WhiskyData; paged?: boolean;from?:string }) {
   const [phase,setPhase]=useState<Phase>("nose");
   const [open,setOpen]=useState<Family|null>(null);
   const [selection,setSelection]=useState<PrintSelection|null>(null);
@@ -14,10 +15,12 @@ export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; pa
     const mentioned=data.phases[nextPhase].families[family]>0;setOpen(mentioned ? family : null);
     if(mentioned)requestAnimationFrame(()=>{const button=document.getElementById(familyButtonId(nextPhase,family));button?.scrollIntoView({behavior:"auto",block:"start"});button?.focus({preventScroll:true});});
   };
+  const origin=catalogFrom(from);
+  const tastingHref=(after="")=>{const params=new URLSearchParams();if(after)params.set('after',after);if(origin!=='/')params.set('from',origin);return `/whisky/${encodeURIComponent(data.id)}${params.size?'?'+params:''}#tastings`;};
   const dominant = dominantFamily(data);
   const top = data.phases.nose.notes.filter((r) => r.level === "descriptor").slice(0,3);
   return <main className="whisky-shell" style={{ "--whisky-family":`var(--flavor-${dominant})` } as CSSProperties}>
-    <nav className="whisky-nav" aria-label="Page"><Link href="/">← Home</Link><a className="fingerprint-guide-link" href={`/fingerprint-guide?from=${encodeURIComponent(`/whisky/${encodeURIComponent(data.id)}`)}`} onClick={event=>{
+    <nav className="whisky-nav" aria-label="Page"><Link href={origin}>{origin.startsWith("/search?")?"← Back to results":"← Discover"}</Link><a className="fingerprint-guide-link" href={`/fingerprint-guide?from=${encodeURIComponent(`/whisky/${encodeURIComponent(data.id)}`)}`} onClick={event=>{
       // Capture the live pagination/anchor when activated, including same-page changes.
       event.currentTarget.href=`/fingerprint-guide?from=${encodeURIComponent(window.location.pathname+window.location.search+window.location.hash)}`;
     }}>How to read a fingerprint</a></nav>
@@ -35,8 +38,8 @@ export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; pa
 
       </header>
       <div className="whisky-detail">
-        <FamilyBreakdown data={data} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />
-        <section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><h2 id="tastings-title">At the table</h2><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
+        {PHASES.some(p=>data.phases[p].total>0) && <FamilyBreakdown data={data} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />}
+        {(data.reviews.length>0 || paged) && <section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><h2 id="tastings-title">At the table</h2><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
           {!data.reviews.length && <p>No tastings on this page.</p>}
           {data.reviews.map(({doc,release}) => {
             const url = originalPost(doc.permalink);
@@ -50,8 +53,8 @@ export function WhiskyExperience({ data, paged = false }: { data: WhiskyData; pa
               {url && <a className="original-link" href={url} target="_blank" rel="noopener noreferrer">Open original post<span className="sr-only"> by {doc.reviewer ?? "unknown reviewer"} (new tab)</span></a>}
             </article>;
           })}
-          <nav className="tasting-pagination" aria-label="Tasting pages">{paged && <Link href={`/whisky/${encodeURIComponent(data.id)}#tastings`}>First tastings</Link>}{data.hasMore && <Link href={`/whisky/${encodeURIComponent(data.id)}?after=${encodeURIComponent(data.nextCursor!)}#tastings`}>More tastings →</Link>}</nav>
-        </section>
+          <nav className="tasting-pagination" aria-label="Tasting pages">{paged && <Link href={tastingHref()}>First tastings</Link>}{data.hasMore && <Link href={tastingHref(data.nextCursor!)}>More tastings →</Link>}</nav>
+        </section>}
       </div>
     </div>
   </main>;
