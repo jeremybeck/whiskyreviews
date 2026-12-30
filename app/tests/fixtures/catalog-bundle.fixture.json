@@ -1,0 +1,151 @@
+{
+  "aliases": [
+    {
+      "alias": "Synthetic Oak",
+      "expression_id": "fixture-expression-a",
+      "scope_producer_id": null
+    }
+  ],
+  "expressions": [
+    {
+      "age_status": "stated",
+      "age_years": 12,
+      "aliases": [
+        "Synthetic Oak"
+      ],
+      "attributes": {
+        "region": [
+          "Synthetic"
+        ]
+      },
+      "display_name": "Synthetic Oak 😀",
+      "expression_id": "fixture-expression-a",
+      "is_blend": 0,
+      "producers": [
+        {
+          "display_name": "Fixture producer",
+          "producer_id": "fixture-producer",
+          "role": "distiller"
+        }
+      ]
+    }
+  ],
+  "fingerprints": [
+    {
+      "concept_counts": [
+        {
+          "concept_id": "peaty",
+          "count": 1,
+          "direct_count": 0,
+          "level": "family"
+        },
+        {
+          "concept_id": "peaty.smoky_burnt",
+          "count": 1,
+          "direct_count": 0,
+          "level": "subfamily"
+        },
+        {
+          "concept_id": "peaty.smoky_burnt.smoke",
+          "count": 1,
+          "direct_count": 1,
+          "level": "descriptor"
+        }
+      ],
+      "expression_id": "fixture-expression-a",
+      "phase": "nose",
+      "phase_review_count": 1
+    },
+    {
+      "concept_counts": [
+        {
+          "concept_id": "peaty",
+          "count": 0,
+          "direct_count": 0,
+          "level": "family"
+        }
+      ],
+      "expression_id": "fixture-expression-a",
+      "phase": "palate",
+      "phase_review_count": 0
+    },
+    {
+      "concept_counts": [
+        {
+          "concept_id": "peaty",
+          "count": 0,
+          "direct_count": 0,
+          "level": "family"
+        }
+      ],
+      "expression_id": "fixture-expression-a",
+      "phase": "finish",
+      "phase_review_count": 0
+    }
+  ],
+  "meta": {
+    "bundle_hash": "00e5fe0a6bceaae157ab14fbcabb60a2385cf468ea7944ecd76deead777fca7f",
+    "bundle_version": "whisky-app-v1",
+    "catalog_logical_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "counts": {
+      "accepted_ratings": 0,
+      "expressions_exported": 1,
+      "expressions_total": 2,
+      "pending_units": 0,
+      "releases": 1,
+      "tastings_assigned": 1,
+      "tastings_total": 2,
+      "tastings_unassigned": 1
+    },
+    "generated_at": "synthetic-fixture",
+    "numeric_fixture": {
+      "large_integer": 10000000000000000000000000,
+      "negative_zero": -0.0,
+      "tiny": 1e-07,
+      "zero_float": 0.0
+    },
+    "ontology_version": "whiskey-tasting-v1",
+    "run_id": "synthetic-only"
+  },
+  "ratings": [],
+  "redirects": [
+    {
+      "source_id": "fixture-old-a",
+      "target_id": "fixture-expression-a"
+    }
+  ],
+  "release_redirects": [],
+  "releases": [
+    {
+      "abv": 0.0,
+      "batch": "Fixture",
+      "bottling_year": null,
+      "cask": null,
+      "display_name": "Synthetic batch",
+      "expression_id": "fixture-expression-a",
+      "release_id": "fixture-release-a",
+      "vintage_year": null
+    }
+  ],
+  "reviews": [
+    {
+      "expression_id": "fixture-expression-a",
+      "permalink": "https://example.test/reviews/one",
+      "phases_described": [
+        "nose"
+      ],
+      "picks": {
+        "finish": [],
+        "nose": [
+          "peaty.smoky_burnt.smoke"
+        ],
+        "palate": []
+      },
+      "quote_excerpt": "Synthetic smoke quote.",
+      "rating": null,
+      "release_id": "fixture-release-a",
+      "review_id": "fixture-review-a",
+      "reviewer": "fixture-user"
+    }
+  ]
+}

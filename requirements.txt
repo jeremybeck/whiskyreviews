@@ -1,0 +1,16 @@
+langchain
+langchain-community
+langchain-openai
+pandas
+streamlit
+pymongo[srv]
+praw
+langchain-mongodb
+certifi
+thefuzz
+scipy
+scikit-learn
+sentence-transformers
+numpy<2
+streamlit-pills
+openai>=3.26.0

@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env*
+!.env.example
+playwright-report/
+test-results/
+# Counter the Python repository's broad lib/ rule for typed app server logic.
+!src/lib/
+!src/lib/**
+# Written by Next.js tooling; not a product artifact.
+/AGENTS.md
