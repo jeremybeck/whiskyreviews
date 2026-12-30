@@ -16,7 +16,7 @@ export async function fixtureCatalog(input:CatalogInput):Promise<CatalogResult> 
  if(input.q==='fixture-error')return {state:'error'};
  if(input.q==='fixture-not-loaded')return {state:'not_loaded'};
  if(input.q==='fixture-loading')await new Promise(r=>setTimeout(r,4000));
- let data=[...source],closeNames=false,capped=false,nextCursor:string|null=null;
+ let data=[...source],closeNames=false,capped=false,restarted=false,nextCursor:string|null=null;
  if(input.mode==='search'){
   const tokens=input.q.normalize('NFKC').toLowerCase().trim().split(/\s+/);
   data=data.filter(d=>tokens.every(t=>(d.name+' '+d.facts.join(' ')).toLowerCase().includes(t)));
@@ -25,9 +25,9 @@ export async function fixtureCatalog(input:CatalogInput):Promise<CatalogResult> 
  }else{
   data=data.filter(d=>!input.family || d.phases.nose.families[input.family]>0);
   data.sort((a,b)=>(input.sort==='a-z'?0:b.tastingCount-a.tastingCount) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const c=decodeCatalogCursor(input.after,hash,input);if(c){const i=data.findIndex(d=>d.id===c.id&&d.tastingCount===c.n&&d.name.toLowerCase()===c.key);if(i>=0)data=data.slice(i+1);}
+  const c=decodeCatalogCursor(input.after,hash,input);restarted=!!input.after;if(c){const i=data.findIndex(d=>d.id===c.id&&d.tastingCount===c.n&&d.name.toLowerCase()===c.key);if(i>=0){data=data.slice(i+1);restarted=false;}}
   if(data.length>20){const last=data[19];nextCursor=encodeCatalogCursor({expression_id:last.id,name_key:last.name.toLowerCase(),review_count:last.tastingCount},hash,input);}
   data=data.slice(0,20);
  }
- return {state:'ready',rows:data.map(d=>({id:d.id,name:d.name,meta:d.facts,tastingCount:d.tastingCount,pooledRating:d.pooledRating,phases:d.phases})),closeNames,capped,nextCursor};
+ return {state:'ready',rows:data.map(d=>({id:d.id,name:d.name,meta:d.facts,tastingCount:d.tastingCount,pooledRating:d.pooledRating,phases:d.phases})),closeNames,capped,restarted,nextCursor};
 }

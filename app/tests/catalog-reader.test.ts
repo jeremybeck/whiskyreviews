@@ -31,7 +31,7 @@ test('catalog origins preserve view params and scroll but never redirect outside
  const input=discover({family:'peaty',sort:'a-z',after:'abc'}),url=catalogUrl(input)+'#row=synthetic-1&y=450';assert.equal(catalogFrom(url),url);assert.deepEqual(catalogPosition('#row=synthetic-1&y=450'),{row:'synthetic-1',y:450});
  assert.equal(catalogFrom('/search?q=Oak#catalog-row-synthetic-1'),'/search?q=Oak#catalog-row-synthetic-1');
  for(const bad of ['https://evil.invalid','//evil.invalid','/\\evil.invalid','/whisky/a','/search/other','/api/health',null,['/']])assert.equal(catalogFrom(bad),'/');
- assert.equal(catalogInput({q:'a'.repeat(257)},'search').q,'');assert.equal(catalogInput({after:'a'.repeat(1201)}).after,'');assert.equal(catalogFrom('/search?q='),'/');
+ assert.equal(catalogInput({q:'a'.repeat(257)},'search').q,'');assert.equal(catalogInput({after:'a'.repeat(1201)}).after,'!');assert.equal(catalogFrom('/search?q='),'/');
 });
 test('cursor is bounded and bound to sort,filter and catalog generation',()=>{
  const input=discover(),row={expression_id:'one',name_key:'oak',review_count:12};const cursor=encodeCatalogCursor(row,'hash',input);assert.ok(decodeCatalogCursor(cursor,'hash',input));
@@ -55,7 +55,7 @@ test('PG keyset traversal has no gaps/duplicates through ties; altered anchors r
  }
  const first=await readCatalog(pool,discover());assert.equal(first.state,'ready');if(first.state!=='ready')return;
  const bad=JSON.parse(Buffer.from(first.nextCursor!,'base64url').toString());bad.n+=100;
- const tampered=await readCatalog(pool,discover({after:Buffer.from(JSON.stringify(bad)).toString('base64url')}));assert.deepEqual(tampered,first);
+ const tampered=await readCatalog(pool,discover({after:Buffer.from(JSON.stringify(bad)).toString('base64url')}));assert.deepEqual(tampered,{...first,restarted:true});
  const family=await readCatalog(pool,discover({family:'peaty'}));assert.equal(family.state,'ready');if(family.state==='ready')assert.equal(family.rows.length,20);
  const empty=await readCatalog(pool,discover({family:'floral'}));assert.equal(empty.state,'ready');if(empty.state==='ready')assert.equal(empty.rows.length,0);
 }));
@@ -67,4 +67,20 @@ test('PG read plan fetches profiles only for page ids and never reads review doc
  const lock=await pool.connect();await lock.query('BEGIN');await lock.query('LOCK catalog_expression IN ACCESS EXCLUSIVE MODE');
  try{const start=Date.now();assert.deepEqual(await readCatalog(pool,discover()),{state:'error'});assert.ok(Date.now()-start<3500);}finally{await lock.query('ROLLBACK');lock.release();}
  assert.equal((await readCatalog(pool,discover())).state,'ready');await pool.query('DELETE FROM catalog_meta');assert.deepEqual(await readCatalog(pool,discover()),{state:'not_loaded'});
+}));
+
+test('PG cursor reset is explicit for invalid, stale and removed anchors, including empty filters',real,async()=>database(async pool=>{
+ const first=await readCatalog(pool,discover());assert.equal(first.state,'ready');if(first.state!=='ready')return;assert.equal(first.restarted,false);
+ const stale=JSON.parse(Buffer.from(first.nextCursor!,'base64url').toString());stale.hash='old-generation';
+ for(const after of ['!', 'a'.repeat(1201), Buffer.from(JSON.stringify(stale)).toString('base64url')]){const r=await readCatalog(pool,discover({after}));assert.equal(r.state,'ready');if(r.state==='ready'){assert.equal(r.restarted,true);assert.deepEqual(r.rows,first.rows);}}
+ const next=await readCatalog(pool,discover({after:first.nextCursor!}));assert.equal(next.state,'ready');if(next.state==='ready'){assert.equal(next.restarted,false);assert.ok(!next.rows.some(x=>first.rows.some(y=>x.id===y.id)));}
+ const last=(await pool.query('SELECT expression_id,name_key,review_count FROM catalog_expression ORDER BY review_count ASC,name_key COLLATE \"C\" DESC,expression_id COLLATE \"C\" DESC LIMIT 1')).rows[0];const hash=JSON.parse(Buffer.from(first.nextCursor!,'base64url').toString()).hash;const exhausted=await readCatalog(pool,discover({after:encodeCatalogCursor(last,hash,discover())}));assert.equal(exhausted.state,'ready');if(exhausted.state==='ready'){assert.equal(exhausted.restarted,false);assert.equal(exhausted.rows.length,0);}
+ const empty=await readCatalog(pool,discover({family:'floral',after:'!'}));assert.equal(empty.state,'ready');if(empty.state==='ready'){assert.equal(empty.restarted,true);assert.equal(empty.rows.length,0);}
+ const anchor=JSON.parse(Buffer.from(first.nextCursor!,'base64url').toString());await pool.query('DELETE FROM catalog_expression WHERE expression_id=$1',[anchor.id]);const removed=await readCatalog(pool,discover({after:first.nextCursor!}));assert.equal(removed.state,'ready');if(removed.state==='ready')assert.equal(removed.restarted,true);
+}));
+test('PG all-zero family evidence remains listable but is excluded from every family filter',real,async()=>database(async pool=>{
+ const profile=(await pool.query("SELECT profile FROM catalog_expression WHERE expression_id='synthetic-000'")).rows[0].profile;for(const fp of profile.fingerprints)fp.concept_counts=[];
+ await pool.query("UPDATE catalog_expression SET profile=$1 WHERE expression_id='synthetic-000'",[profile]);
+ const plain=await readCatalog(pool,discover());assert.equal(plain.state,'ready');if(plain.state==='ready')assert.ok(plain.rows.some(x=>x.id==='synthetic-000'));
+ for(const family of ['fruity','floral','peaty','cereal','woody','feinty','spicy','sulphury']){const r=await readCatalog(pool,discover({family}));assert.equal(r.state,'ready');if(r.state==='ready')assert.ok(!r.rows.some(x=>x.id==='synthetic-000'));}
 }));

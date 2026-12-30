@@ -5,7 +5,9 @@ export type CatalogParams=Record<string,string|string[]|undefined>;
 export function catalogInput(params:CatalogParams,mode:CatalogInput['mode']='discover'):CatalogInput {
  const text=(key:string,max:number)=>typeof params[key]==='string' && params[key].length<=max ? params[key] as string : '';
  const family=text('family',20);
- return {mode,q:text('q',256).trim(),family:mode==='discover' && FAMILIES.includes(family as Family)?family as Family:'',sort:text('sort',20)==='a-z'?'a-z':'most-tasted',after:mode==='discover'?text('after',1200):''};
+ // Preserve that a malformed/oversized cursor was supplied so the reader can announce a reset.
+ const after=params.after===undefined?'':typeof params.after==='string'&&params.after.length<=1200?params.after:'!';
+ return {mode,q:text('q',256).trim(),family:mode==='discover' && FAMILIES.includes(family as Family)?family as Family:'',sort:text('sort',20)==='a-z'?'a-z':'most-tasted',after:mode==='discover'?after:''};
 }
 export function catalogUrl(input:CatalogInput,changes:Partial<CatalogInput>={}):string {
  const v={...input,...changes},p=new URLSearchParams();

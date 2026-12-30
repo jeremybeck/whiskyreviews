@@ -3,8 +3,9 @@
 Signed-in home `/` is Discover. Catalog data is awaited before rendering so native
 no-JavaScript requests receive visible lists rather than streamed hidden content.
 Hydrated native search submissions show loading feedback until the response. Eight chips filter by dominant nose family using
-stored rolled counts, highest first and the fixed wheel order for ties. As in the
-shared dominant-family function, all-zero counts use fruity as the fallback.
+stored rolled counts, highest first and the fixed wheel order for ties. All-zero nose family counts have no dominant family: they remain in the
+unfiltered catalog but are excluded from family filters; the whisky hero stays
+neutral and makes no dominant-family claim.
 Most tasted orders by tasting count descending, then normalized name and id in
 Postgres C collation. A–Z orders by the latter two. Each page fetches20rows plus
 one light sentinel. Show more navigates to the next bounded page.
@@ -36,7 +37,11 @@ No bound on total auth/DNS/request duration is claimed.
 Keyset cursors are bounded canonical base64url JSON, with sort/filter/catalog hash
 and the count/name/id tuple. They convey position, not authority or a secret.
 Invalid, overlong, stale, cross-filter/sort or non-existent anchors restart at the
-first page. A valid existing tuple can select that public-to-the-session page.
+first page with “The list changed. Starting from the top.” The same bounded SQL
+read returns restart metadata, even for an empty filtered list. Reset responses
+start at the top rather than applying an obsolete return-scroll hash. Rows on
+that restarted page use the canonical first-page return URL (same filter/order,
+no invalid cursor), so later whisky-to-list returns restore position normally. A valid existing tuple can select that public-to-the-session page.
 Each request has one consistent generation; catalog replacement between requests
 may reset the cursor.
 
@@ -49,7 +54,11 @@ Whisky links carry a validated relative from URL restricted to / and /search.
 Allowed view parameters and bounded row/scroll hashes survive. A normal native
 link carries a row anchor; hydrated clicks capture exact current scroll position.
 Return focuses the original row and restores position after fonts settle. No
-local storage or per-user state is added. Error/not-loaded pages retain the origin;
+local storage or per-user state is added. The native input owns its value across
+hydration; CSS derives the44pxClear link from its actual nonempty value, including
+without scripts. A form readiness attribute lets JS-only browser checks explicitly
+await hydration before testing loading feedback. Selected chips use the approved
+22percent family tint and family-colour border. Error/not-loaded pages retain the origin;
 unknown-id404uses the existing Discover fallback. Historical id redirects and
 archive pagination preserve from. Unsafe external or unrelated routes fall back
 to Discover.
