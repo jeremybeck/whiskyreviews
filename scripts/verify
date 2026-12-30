@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+'use strict';
+// Local-only verifier: run current source in a secret-free disposable copy.
+const fs=require('node:fs');
+const path=require('node:path');
+const os=require('node:os');
+const net=require('node:net');
+const {spawn,spawnSync}=require('node:child_process');
+const {randomUUID}=require('node:crypto');
+const mode=process.argv[2];
+if(!['quick','full'].includes(mode)||process.argv.length!==3){console.error('Usage: scripts/verify quick|full');process.exit(2);}
+const root=path.resolve(__dirname,'..');
+const runDir=fs.mkdtempSync(path.join(os.tmpdir(),'drammerly-verify-'));
+const logs=path.join(runDir,'logs'),work=path.join(runDir,'work');
+fs.mkdirSync(logs);fs.mkdirSync(work);fs.mkdirSync(path.join(runDir,'home'));fs.mkdirSync(path.join(runDir,'tmp'));
+const env={};for(const key of ['PATH','SYSTEMROOT'])if(process.env[key])env[key]=process.env[key];
+Object.assign(env,{HOME:path.join(runDir,'home'),TMPDIR:path.join(runDir,'tmp')+path.sep,
+ NO_COLOR:'1',CI:'1',NEXT_TELEMETRY_DISABLED:'1',PYTHONDONTWRITEBYTECODE:'1',PYTHONHASHSEED:'0',
+ PLAYWRIGHT_BROWSERS_PATH:path.join(os.homedir(),process.platform==='darwin'?'Library/Caches/ms-playwright':'.cache/ms-playwright')});
+const dockerSocket=['/var/run/docker.sock',path.join(os.homedir(),'.docker/run/docker.sock')].find(p=>fs.existsSync(p));
+if(dockerSocket)env.DOCKER_HOST='unix://'+dockerSocket;
+const token=randomUUID(),container='drammerly-verify-'+token,children=new Set(),results=[];
+let interrupted=0,containerAttempted=false,cleanupOK=true;
+const clean=s=>String(s).replace(/\x1b\[[0-9;]*m/g,'').replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
+function killGroup(child,signal='SIGTERM'){if(!child.pid)return;try{process.kill(-child.pid,signal);}catch(e){if(e.code!=='ESRCH')throw e;}}
+for(const [signal,code] of [['SIGINT',130],['SIGTERM',143]])process.on(signal,()=>{interrupted=code;for(const child of children)killGroup(child);});
+async function command(bin,args,cwd,log,extra={},timeout=180000){
+ if(interrupted)throw Error('Interrupted');
+ const fd=fs.openSync(log,'a');fs.writeSync(fd,`$ ${bin} ${args.join(' ')}\n`);
+ return await new Promise(resolve=>{
+  let child,timer,hardTimer,spawnError='';
+  try{child=spawn(bin,args,{cwd,env:{...env,...extra},stdio:['ignore',fd,fd],detached:true});}catch(e){fs.closeSync(fd);resolve({code:1,error:clean(e.message)});return;}
+  children.add(child);
+  child.on('error',e=>{spawnError=clean(e.message);fs.writeSync(fd,spawnError+'\n');});
+  timer=setTimeout(()=>{fs.writeSync(fd,'Verification step timed out\n');killGroup(child);hardTimer=setTimeout(()=>killGroup(child,'SIGKILL'),3000);},timeout);
+  child.on('close',(code,signal)=>{clearTimeout(timer);clearTimeout(hardTimer);children.delete(child);killGroup(child,'SIGKILL');fs.closeSync(fd);resolve({code:code??1,error:spawnError||(signal?'Stopped by '+signal:'')});});
+ });
+}
+async function portFrom(start,excluded=[]){
+ for(let port=start;port<start+100;port++){
+  if(interrupted)throw Error('Interrupted');
+  if(excluded.includes(port))continue;
+  let available=true;
+  // Probe wildcard and specific addresses: BSD can allow both bindings at once.
+  for(const host of ['0.0.0.0','127.0.0.1','::','::1']){
+   const ok=await new Promise(resolve=>{const server=net.createServer();server.once('error',e=>resolve(host.includes(':')&&['EAFNOSUPPORT','EADDRNOTAVAIL'].includes(e.code)));server.listen({port,host,exclusive:true},()=>server.close(()=>resolve(true)));});
+   if(!ok){available=false;break;}
+  }
+  if(available)return port;
+ }
+ throw Error('No free local port near '+start);
+}
+function snapshot(){
+ const listing=spawnSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{cwd:root,env,encoding:'utf8'});
+ if(listing.status!==0)throw Error('Cannot enumerate current source with git');
+ for(const file of new Set(listing.stdout.split('\0').filter(Boolean))){
+  // No owner data, environment/config secrets, build output, or agent runtime files.
+  if(file.split('/').some(p=>p.startsWith('.')||['node_modules','__pycache__','data'].includes(p)))continue;
+  if(/(^|\/)(?:secrets?|credentials?)(?:\.|\/|$)/i.test(file))continue;
+  const source=path.join(root,file);let stat;try{stat=fs.lstatSync(source);}catch(e){if(e.code==='ENOENT')continue;throw e;}
+  if(stat.isSymbolicLink())throw Error('Source symlink is not supported: '+file);
+  if(!stat.isFile())continue;
+  const target=path.join(work,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target);fs.chmodSync(target,stat.mode);
+ }
+ const modules=path.join(root,'app/node_modules');if(!fs.existsSync(modules))throw Error('Install existing app dependencies first: npm --prefix app install');
+ fs.cpSync(fs.realpathSync(modules),path.join(work,'app/node_modules'),{recursive:true,verbatimSymlinks:true,mode:fs.constants.COPYFILE_FICLONE});
+}
+function retarget(file,oldPort,newPort){
+ const p=path.join(work,file);fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(new RegExp('\\b'+oldPort+'\\b','g'),String(newPort)));
+}
+function statsAndFailures(name,log){
+ const text=fs.readFileSync(log,'utf8').replace(/\x1b\[[0-9;]*m/g,'');const failures=new Map();let counts=null;
+ if(name==='browser'){
+  const report=path.join(logs,'browser.json');
+  if(fs.existsSync(report)){
+   const data=JSON.parse(fs.readFileSync(report,'utf8'));
+   counts={passed:data.stats.expected,failed:data.stats.unexpected,skipped:data.stats.skipped,flaky:data.stats.flaky};
+   function visit(suite,parents=[]){const names=[...parents,suite.title].filter(Boolean);for(const spec of suite.specs??[])for(const t of spec.tests??[])if(t.status!=='expected'&&t.status!=='skipped'){const error=t.results?.flatMap(r=>r.errors??[])[0];failures.set([...names,spec.title].join(' > '),clean(error?.message??t.status));}for(const s of suite.suites??[])visit(s,names);}
+   for(const suite of data.suites??[])visit(suite);for(const error of data.errors??[])failures.set('browser setup',clean(error.message??error.value??'See browser.json'));
+  }
+ }else if(name==='python'){
+  const n=key=>Number(text.match(new RegExp('(\\d+) '+key+'(?:[, \\n]|$)'))?.[1]??0);
+  counts={passed:n('passed'),failed:n('failed')+n('error')+n('errors'),skipped:n('skipped'),flaky:0};
+  for(const line of text.split('\n')){const m=line.match(/^(?:FAILED|ERROR) (\S+)(?: - (.*))?/);if(m)failures.set(m[1],clean(m[2]??'See python.log'));}
+ }else if(['app','proxy'].includes(name)){
+  const n=key=>Number(text.match(new RegExp('(?:ℹ|#) '+key+' (\\d+)'))?.[1]??0);
+  counts={passed:n('pass'),failed:n('fail'),skipped:n('skipped'),flaky:0};
+  const lines=text.split('\n');for(let i=0;i<lines.length;i++){const m=lines[i].match(/^\s*(?:✖\s+|not ok \d+ - )(.+?)(?: \([\d.]+ms\))?$/);if(!m||m[1]==='failing tests:')continue;const message=lines.slice(i+1,i+10).find(s=>/AssertionError|Error:|error:/.test(s));if(message||!failures.has(m[1]))failures.set(m[1],clean(message??'See '+name+'.log'));}
+ }
+ return {counts,failures:[...failures].map(([test,message])=>({test:clean(test),message}))};
+}
+async function step(name,bin,args,cwd,extra={},timeout){
+ const start=Date.now(),log=path.join(logs,name+'.log');const outcome=await command(bin,args,cwd,log,extra,timeout);
+ let parsed;try{parsed=statsAndFailures(name,log);}catch(e){parsed={counts:null,failures:[]};outcome.code=1;outcome.error='Cannot read test report: '+clean(e.message);}
+ if(['app','proxy','browser','python'].includes(name)&&(!parsed.counts||parsed.counts.passed+parsed.counts.failed+parsed.counts.skipped===0)){outcome.code=1;outcome.error||='No test results reported';}
+ if(parsed.counts&&(parsed.counts.failed||parsed.counts.flaky))outcome.code=1;
+ const result={name,...outcome,...parsed,seconds:Math.ceil((Date.now()-start)/1000),log};results.push(result);
+ console.log(`${result.code===0?'PASS':'FAIL'} ${name} ${result.seconds}s`);
+ return result.code===0;
+}
+async function setup(){
+ snapshot();const pgPort=await portFrom(55447),browserPort=await portFrom(3192),proxyPort=await portFrom(3194,[browserPort]);
+ const setupLog=path.join(logs,'setup.log');
+ const image=await command('docker',['image','inspect','postgres:17'],work,setupLog,{},10000);
+ if(image.code)throw Error('Docker must be running with postgres:17 already cached; no image is downloaded');
+ containerAttempted=true;
+ const started=await command('docker',['run','--pull=never','--rm','--name',container,'--label','drammerly.verify.run='+token,'-e','POSTGRES_PASSWORD=verify-fixture-only','-p',`127.0.0.1:${pgPort}:5432`,'-d','postgres:17'],work,setupLog,{},15000);
+ if(started.code)throw Error('Cannot start disposable Postgres; see setup.log');
+ let ready=false;for(let i=0;i<40&&!ready;i++){const r=await command('docker',['exec',container,'pg_isready','-U','postgres'],work,setupLog,{},5000);ready=r.code===0;if(!ready)await new Promise(r=>setTimeout(r,250));}
+ if(!ready)throw Error('Disposable Postgres did not become ready');
+ env.TEST_DATABASE_URL=`postgresql://postgres:verify-fixture-only@127.0.0.1:${pgPort}/postgres`;
+ if(mode==='full'){
+  retarget('app/playwright.config.ts',3192,browserPort);
+  for(const file of fs.readdirSync(path.join(work,'app/tests/browser')))if(/\.[cm]?[jt]sx?$/.test(file))retarget('app/tests/browser/'+file,3192,browserPort);
+  retarget('app/tests/proxy-origin.test.mjs',3194,proxyPort);
+ }
+ fs.writeFileSync(path.join(logs,'run.json'),JSON.stringify({mode,container,ports:{postgres:pgPort,browser:browserPort,proxy:proxyPort},source:root},null,2)+'\n');
+}
+async function cleanup(){
+ for(const child of children)killGroup(child,'SIGKILL');
+ if(containerAttempted){
+  const fd=fs.openSync(path.join(logs,'cleanup.log'),'a');
+  const inspected=spawnSync('docker',['inspect','--format','{{index .Config.Labels "drammerly.verify.run"}}',container],{env,encoding:'utf8',timeout:10000});
+  if(inspected.status===0){
+   if(inspected.stdout.trim()!==token){cleanupOK=false;fs.writeSync(fd,'Container ownership label mismatch; refused removal\n');}
+   else{const removed=spawnSync('docker',['rm','--force','--volumes',container],{env,stdio:['ignore',fd,fd],timeout:15000});cleanupOK=removed.status===0;}
+  }else if(inspected.error||!inspected.stderr?.includes('No such')){cleanupOK=false;fs.writeSync(fd,'Cannot confirm container cleanup\n');}
+  fs.closeSync(fd);
+ }
+ try{fs.rmSync(work,{recursive:true,force:true});fs.rmSync(path.join(runDir,'home'),{recursive:true,force:true});fs.rmSync(path.join(runDir,'tmp'),{recursive:true,force:true});}catch(e){cleanupOK=false;fs.writeFileSync(path.join(logs,'cleanup-error.log'),clean(e.message));}
+}
+(async()=>{
+ try{
+  await setup();const app=path.join(work,'app');
+  await step('typecheck','npm',['run','typecheck'],app);
+  if(!interrupted)await step('app','npm',['test'],app);
+  if(mode==='full'&&!interrupted){
+   const built=await step('build','npm',['run','build'],app);
+   if(built&&!interrupted)await step('proxy','npm',['run','test:proxy'],app);
+   else if(!interrupted){results.push({name:'proxy',code:1,seconds:0,error:'Build failed; proxy not run',failures:[]});console.log('FAIL proxy 0s (build failed; not run)');}
+   if(!interrupted)await step('browser','npm',['run','test:e2e','--','--reporter=json'],app,{PLAYWRIGHT_JSON_OUTPUT_FILE:path.join(logs,'browser.json')},600000);
+   if(!interrupted)await step('python','python3',['-m','pytest','-q','tests'],work);
+  }
+ }catch(e){results.push({name:'setup',code:1,error:clean(e.message),seconds:0,failures:[]});console.log('FAIL setup '+clean(e.message));}
+ finally{await cleanup();}
+ const failed=results.filter(r=>r.code!==0),totals={passed:0,failed:0,skipped:0,flaky:0};
+ for(const result of results)if(result.counts)for(const k of Object.keys(totals))totals[k]+=result.counts[k];
+ let emitted=0;for(const r of failed){const items=r.failures.length?r.failures:[{test:r.name,message:r.error||'See '+r.name+'.log'}];for(const f of items){if(emitted++>=20)break;console.log('  '+f.test+': '+f.message);}if(emitted>=20)break;}
+ const code=interrupted||(!cleanupOK||failed.length?1:0);
+ if(!cleanupOK)console.log('FAIL cleanup (see cleanup.log)');
+ console.log(`RESULT ${code?'FAIL':'PASS'} steps=${results.length} failed=${failed.length} tests=${totals.passed} passed/${totals.failed} failed/${totals.skipped} skipped/${totals.flaky} flaky${interrupted?' interrupted':''}`);
+ console.log('Logs: '+logs);
+ fs.writeFileSync(path.join(logs,'summary.json'),JSON.stringify({mode,exitCode:code,cleanupOK,interrupted:!!interrupted,counts:totals,steps:results},null,2)+'\n');
+ process.exitCode=code;
+})().catch(e=>{console.error('FAIL verifier '+clean(e.message)+'\nLogs: '+logs);process.exitCode=1;});
