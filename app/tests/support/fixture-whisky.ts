@@ -1,13 +1,15 @@
+import {catalogWhisky} from './fixture-catalog.ts';
+import {buildSimilarityIndex,similarWhiskies} from '../../src/lib/whisky-similarity.ts';
 import { syntheticCatalog } from "./catalog-fixture.ts";
 import { projectWhisky, type WhiskyResult, type ExpressionRow, REVIEW_PAGE_SIZE } from "../../src/lib/whisky-data.ts";
 export async function fixtureWhisky(id: string, cursor: string): Promise<WhiskyResult> {
   if(/^fixture-catalog-\d{3}$/.test(id)){
     const {catalogWhisky}=await import('./fixture-catalog.ts');const i=Number(id.slice(-3));
-    return i<45?{state:'ready',requestedId:id,whisky:catalogWhisky(i)}:{state:'not_found'};
+    return i<45?{state:'ready',requestedId:id,whisky:withRelated(catalogWhisky(i))}:{state:'not_found'};
   }
   if (id === "fixture-not-loaded") return { state:"not_loaded" };
   if (id === "fixture-error") return { state:"error" };
-  if (!["fixture-expression-a","fixture-empty","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero","fixture-one-rating","fixture-unknown-release"].includes(id)) return { state:"not_found" };
+  if (!["fixture-expression-a","fixture-one-related","fixture-empty","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero","fixture-one-rating","fixture-unknown-release"].includes(id)) return { state:"not_found" };
   if (id === "fixture-loading") await new Promise((resolve)=>setTimeout(resolve,4000));
   const source=await syntheticCatalog(id==="fixture-empty" ? 0 : id==="fixture-early" ? 3 : 14,id!=="fixture-no-ratings" && id!=="fixture-early");
   const b=JSON.parse(source.bundleText),ontology=JSON.parse(source.ontologyText);
@@ -25,5 +27,10 @@ export async function fixtureWhisky(id: string, cursor: string): Promise<WhiskyR
   const canonical=id === "fixture-old-a" ? "fixture-expression-a" : id;
   const row:ExpressionRow={expression_id:canonical,display_name:b.expressions[0].display_name,review_count:b.reviews.length,card:b.expressions[0],profile:{fingerprints:b.fingerprints,ratings:b.ratings}};
   const reviews=b.reviews.filter((r:{review_id:string})=>r.review_id>cursor).slice(0,REVIEW_PAGE_SIZE+1).map((doc:{release_id:string|null})=>({doc,release:doc.release_id ? b.releases[0] : null}));
-  return {state:"ready",requestedId:id,whisky:projectWhisky(row,ontology.concepts,reviews)};
+  return {state:"ready",requestedId:id,whisky:withRelated(projectWhisky(row,ontology.concepts,reviews),id==="fixture-one-related")};
+}
+
+function withRelated(data: import('../../src/lib/whisky-data.ts').WhiskyData,one=false) {
+ const candidates=(one?[2]:[2,5,8,11,14,17]).map(i=>catalogWhisky(i)).map(b=>({...b,meta:b.facts}));
+ data.related=similarWhiskies({...data,meta:data.facts},buildSimilarityIndex(candidates));return data;
 }

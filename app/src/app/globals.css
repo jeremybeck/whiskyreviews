@@ -222,3 +222,8 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 @media(min-width:768px){ .all-tastings-heading h1 { font-size:3rem; } }
 
 .all-tastings .source-badge { margin-top:0; }
+
+.similar-whisky-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.similar-whisky-reason { color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
+
+.similar-whiskies h2 { font-size: 1.25rem; font-weight: 500; margin-bottom: 12px; }
