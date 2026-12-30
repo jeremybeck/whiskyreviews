@@ -6,7 +6,7 @@ import { poolRatings, type PooledRating } from "./pooled-rating.ts";
 import { closeNameDistance } from "./catalog-search.ts";
 import type { CatalogInput } from "./catalog-navigation.ts";
 export interface CatalogCard {id:string;name:string;meta:string[];tastingCount:number;pooledRating:PooledRating|null;phases:WhiskyData['phases']}
-export type CatalogResult={state:'ready';rows:CatalogCard[];nextCursor:string|null;capped:boolean;closeNames:boolean}|{state:'not_loaded'}|{state:'error'};
+export type CatalogResult={state:'ready';rows:CatalogCard[];nextCursor:string|null;capped:boolean;closeNames:boolean;restarted:boolean}|{state:'not_loaded'}|{state:'error'};
 interface LightRow {expression_id:string;name_key:string;review_count:number}
 interface ProfileRow extends LightRow {display_name:string;card:{age_status:string;age_years:number|null;producers:{display_name:string;role:string}[]};profile:{ratings:RatingSummary[];fingerprints:{phase:string;phase_review_count:number;concept_counts:{concept_id:string;count:number}[]}[]}}
 export const CATALOG_PAGE_SIZE=20,SEARCH_LIMIT=25,FUZZY_NAME_LIMIT=2000;
@@ -28,21 +28,26 @@ export function catalogCard(row:ProfileRow):CatalogCard {
  const phases={nose:phaseData('nose'),palate:phaseData('palate'),finish:phaseData('finish')};
  return {id:row.expression_id,name:row.display_name,meta:[...producers,age].filter((x):x is string=>!!x),tastingCount:row.review_count,pooledRating:poolRatings(row.profile.ratings),phases};
 }
-async function browse(client:PoolClient,input:CatalogInput,hash:string):Promise<LightRow[]> {
+async function browse(client:PoolClient,input:CatalogInput,hash:string):Promise<{rows:LightRow[];restarted:boolean}> {
  const c=decodeCatalogCursor(input.after,hash,input);
  const later=input.sort==='a-z'?`(name_key COLLATE "C",expression_id COLLATE "C") > ($5::text COLLATE "C",$6::text COLLATE "C")`:`(review_count < $4 OR (review_count=$4 AND (name_key COLLATE "C",expression_id COLLATE "C") > ($5::text COLLATE "C",$6::text COLLATE "C")))`;
  const order=input.sort==='a-z'?'name_key COLLATE "C",expression_id COLLATE "C"':'review_count DESC,name_key COLLATE "C",expression_id COLLATE "C"';
  // Family-only extraction stays in PG; no full profile/card is transferred in this scan.
- return (await client.query(`WITH candidates AS MATERIALIZED (
+ const records=(await client.query(`WITH candidates AS MATERIALIZED (
   SELECT expression_id,name_key,review_count FROM catalog_expression e
-  WHERE CASE WHEN $1::text='' THEN true ELSE COALESCE((
+  WHERE CASE WHEN $1::text='' THEN true ELSE (
    SELECT c->>'concept_id' FROM jsonb_array_elements(e.profile->'fingerprints') fp
    CROSS JOIN LATERAL jsonb_array_elements(fp->'concept_counts') c
    WHERE fp->>'phase'='nose' AND c->>'concept_id'=ANY($2::text[]) AND (c->>'count')::integer>0
-   ORDER BY (c->>'count')::integer DESC,array_position($2::text[],c->>'concept_id') LIMIT 1),'fruity')=$1 END
- ) SELECT expression_id,name_key,review_count FROM candidates
- WHERE NOT $3::boolean OR NOT EXISTS(SELECT 1 FROM candidates WHERE expression_id=$6 AND review_count=$4 AND name_key=$5) OR ${later}
- ORDER BY ${order} LIMIT 21`,[input.family,[...FAMILIES],!!c,c?.n??0,c?.key??'',c?.id??''])).rows;
+   ORDER BY (c->>'count')::integer DESC,array_position($2::text[],c->>'concept_id') LIMIT 1)=$1 END
+ ), anchor AS (SELECT EXISTS(SELECT 1 FROM candidates WHERE expression_id=$6 AND review_count=$4 AND name_key=$5) AS valid)
+ SELECT page.*,anchor.valid AS cursor_valid FROM anchor LEFT JOIN LATERAL (
+  SELECT expression_id,name_key,review_count FROM candidates
+  WHERE NOT $3::boolean OR NOT anchor.valid OR ${later}
+  ORDER BY ${order} LIMIT 21
+ ) page ON true ORDER BY ${order}`,[input.family,[...FAMILIES],!!c,c?.n??0,c?.key??'',c?.id??''])).rows as (LightRow & {cursor_valid:boolean})[];
+ // The left join preserves reset metadata even when the selected family is empty.
+ return {rows:records.filter(r=>r.expression_id!==null),restarted:!!input.after&&(!c||!records[0]?.cursor_valid)};
 }
 async function search(client:PoolClient,input:CatalogInput):Promise<{rows:LightRow[];closeNames:boolean}> {
  const q=nameKey(input.q),tokens=q.split(/\s+/).filter(Boolean);
@@ -70,13 +75,13 @@ export async function readCatalog(pool:Pool,input:CatalogInput):Promise<CatalogR
   const meta=(await client.query('SELECT bundle_hash,catalog_schema_version FROM catalog_meta WHERE singleton=true')).rows[0];
   if(!meta){await client.query('COMMIT');failed=false;return {state:'not_loaded'};}
   if(meta.catalog_schema_version!==CATALOG_SCHEMA_VERSION)throw new Error('Catalog unavailable');
-  const found=input.mode==='search'?await search(client,input):{rows:await browse(client,input,meta.bundle_hash),closeNames:false};
+  const found=input.mode==='search'?{...(await search(client,input)),restarted:false}:{...(await browse(client,input,meta.bundle_hash)),closeNames:false};
   const limit=input.mode==='search'?SEARCH_LIMIT:CATALOG_PAGE_SIZE,selected=found.rows.slice(0,limit);let rows:CatalogCard[]=[];
   if(selected.length){
    const profiles=(await client.query('SELECT expression_id,display_name,name_key,review_count,card,profile FROM catalog_expression WHERE expression_id=ANY($1::text[])',[selected.map(x=>x.expression_id)])).rows as ProfileRow[];
    const map=new Map(profiles.map(x=>[x.expression_id,x]));rows=selected.map(x=>{const row=map.get(x.expression_id);if(!row)throw new Error('Catalog unavailable');return catalogCard(row);});
   }
   await client.query('COMMIT');failed=false;
-  return {state:'ready',rows,capped:input.mode==='search'&&found.rows.length>limit,closeNames:found.closeNames,nextCursor:input.mode==='discover'&&found.rows.length>limit?encodeCatalogCursor(selected[selected.length-1],meta.bundle_hash,input):null};
+  return {state:'ready',rows,capped:input.mode==='search'&&found.rows.length>limit,closeNames:found.closeNames,restarted:found.restarted,nextCursor:input.mode==='discover'&&found.rows.length>limit?encodeCatalogCursor(selected[selected.length-1],meta.bundle_hash,input):null};
  }catch{return {state:'error'};}finally{client?.release(failed);}
 }

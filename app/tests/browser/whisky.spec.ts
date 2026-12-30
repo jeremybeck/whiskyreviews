@@ -82,7 +82,7 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
    await back.click();await expect(page.locator('#whisky-fingerprint')).toBeFocused();await expect(page.locator('#whisky-fingerprint')).toBeInViewport();
   });
   test("all-zero families remain neutral and name selection announces no row",async({page})=>{
-   await page.goto('/whisky/fixture-zero');await expect(page.locator('[data-family-row]')).toHaveCount(0);
+   await page.goto('/whisky/fixture-zero');await expect(page.locator('[data-family-row]')).toHaveCount(0);await expect(page.locator('.hero-evidence')).toHaveCount(0);await expect(page.locator('.whisky-shell')).toHaveCSS('--whisky-family','transparent');
    await expect(page.locator('[data-called-out="true"]')).toHaveCount(0);
    await page.getByRole('button',{name:'Peaty fingerprint, Nose',exact:true}).click();await expect(page.locator('.print-selection')).toContainText('0 of 12');
    await expect(page.locator('.print-selection')).toContainText('Not mentioned on the nose.');await expect(page.locator('.zero-families')).toContainText('Fruity, Floral, Peaty, Cereal, Woody, Feinty, Spicy, Sulphury');

@@ -90,6 +90,7 @@ export function originalPost(value: string | null): string | null {
   catch { return null; }
 }
 
-export function dominantFamily(data: WhiskyData): Family {
-  return FAMILIES.reduce((a,b) => data.phases.nose.families[b] > data.phases.nose.families[a] ? b : a);
+export function dominantFamily(data: WhiskyData): Family | null {
+  const family=FAMILIES.reduce((a,b) => data.phases.nose.families[b] > data.phases.nose.families[a] ? b : a);
+  return data.phases.nose.families[family]>0?family:null;
 }

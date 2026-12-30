@@ -25,12 +25,31 @@ for(const width of [390,1280])for(const theme of ['light','dark'] as const){
    });
   }
   test('search submission announces loading before the native response',async({page})=>{
-   await page.goto('/');await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'Skip to results',exact:true})).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#catalog-results')).toBeFocused();const input=page.getByRole('searchbox',{name:'Search whisky or distillery'});await input.fill('fixture-loading');await expect(page.getByRole('link',{name:'Clear search',exact:true})).toBeVisible();
+   await page.goto('/');await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'Skip to results',exact:true})).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#catalog-results')).toBeFocused();await expect(page.locator('.catalog-search')).toHaveAttribute('data-hydrated','true');const input=page.getByRole('searchbox',{name:'Search whisky or distillery'});await input.fill('fixture-loading');await expect(page.getByRole('link',{name:'Clear search',exact:true})).toBeVisible();
    const announced=await page.evaluate(()=>{
     (document.querySelector('.catalog-search') as HTMLFormElement).requestSubmit();
     return document.querySelector('[role=status]')?.textContent;
    });
    expect(announced).toBe('Reading the catalog.');await expect(page).toHaveURL(/\/search\?q=fixture-loading/);await expect(page.getByRole('status')).toHaveCount(0);
+  });
+  test('invalid and stale cursors visibly restart while valid next pages do not',async({page})=>{
+   for(const after of ['!','a'.repeat(1201),'stale-catalog-position']){await page.goto('/?after='+encodeURIComponent(after));await expect(page.getByRole('status')).toHaveText('The list changed. Starting from the top.');await expect(page.locator('.catalog-row')).toHaveCount(20);}
+   await page.goto('/?after=!#row=fixture-catalog-000&y=1000');await expect(page.locator('.catalog-search')).toHaveAttribute('data-hydrated','true');await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});await expect(page.getByRole('status')).toBeInViewport();
+   const resetRow=page.locator('.catalog-row').nth(17);await resetRow.scrollIntoViewIfNeeded();const resetY=await page.evaluate(()=>Math.round(scrollY));await resetRow.click();await expect(page).toHaveURL(/\/whisky\//);const back=page.getByRole('link',{name:'← Discover',exact:true});await expect(back).toHaveAttribute('href',/^\/#row=/);await back.click();await expect(page).toHaveURL(url=>!url.searchParams.has('after'));await expect(page.locator('.catalog-row')).toHaveCount(20);await expect(page.locator('.catalog-search')).toHaveAttribute('data-hydrated','true');await expect(page.getByText('The list changed. Starting from the top.',{exact:true})).toHaveCount(0);const reachableY=await page.evaluate(y=>Math.min(y,Math.max(0,document.documentElement.scrollHeight-innerHeight)),resetY);await expect.poll(()=>page.evaluate(()=>Math.round(scrollY))).toBe(reachableY);await expect(page.locator('.catalog-row').nth(17)).toBeFocused();await expect(page.locator('.catalog-row').nth(17)).toBeInViewport();
+   await page.goto('/');await page.getByRole('link',{name:'Show more',exact:true}).click();await expect(page).toHaveURL(/after=/);await expect(page.getByText('The list changed. Starting from the top.',{exact:true})).toHaveCount(0);
+  });
+  test('selected family keeps approved tint and target',async({page},info)=>{
+   for(const family of ['fruity','floral','peaty','cereal','woody','feinty','spicy','sulphury']){
+    await page.goto('/?family='+family);const chip=page.getByRole('link',{name:family[0].toUpperCase()+family.slice(1),exact:true});await expect(chip).toHaveAttribute('aria-current','true');
+    const match=await chip.evaluate((el,family)=>{const expected=document.createElement('span');expected.style.background=`color-mix(in oklch, var(--flavor-${family}) 22%, transparent)`;expected.style.borderColor=`var(--flavor-${family})`;document.body.append(expected);const a=getComputedStyle(el),b=getComputedStyle(expected),result={background:a.backgroundColor===b.backgroundColor,border:a.borderColor===b.borderColor,height:el.getBoundingClientRect().height};expected.remove();return result;},family);
+    expect(match.background).toBe(true);expect(match.border).toBe(true);expect(match.height).toBeGreaterThanOrEqual(44);expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+    if(family==='fruity')await page.screenshot({path:info.outputPath('selected-family.png'),fullPage:true});
+   }
+  });
+  test('pre-hydration typing retains value and Clear immediately',async({page})=>{
+   let release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});await page.route('**/_next/**/*.js*',async route=>{await gate;await route.continue();});
+   try{await page.goto('/',{waitUntil:'commit'});const input=page.getByRole('searchbox',{name:'Search whisky or distillery'});await expect(input).toBeVisible();await expect(page.locator('.catalog-search')).not.toHaveAttribute('data-hydrated','true');await input.fill('Synthetic Oak');const clear=page.getByRole('link',{name:'Clear search',exact:true});await expect(clear).toBeVisible();const box=await clear.boundingBox();expect(box?.width).toBeGreaterThanOrEqual(44);expect(box?.height).toBeGreaterThanOrEqual(44);}finally{release();}
+   await expect(page.locator('.catalog-search')).toHaveAttribute('data-hydrated','true');const input=page.getByRole('searchbox',{name:'Search whisky or distillery'});await expect(input).toHaveValue('Synthetic Oak');await expect(page.getByRole('link',{name:'Clear search',exact:true})).toBeVisible();await input.press('Enter');await expect(page.locator('.catalog-row')).toHaveCount(3);
   });
   test('GET search, keyboard, exact view and scroll round trip from page two',async({page})=>{
    await page.goto('/?sort=a-z');await page.getByRole('link',{name:'Show more',exact:true}).click();await expect(page).toHaveURL(/after=/);

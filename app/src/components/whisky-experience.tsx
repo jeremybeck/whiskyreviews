@@ -19,7 +19,7 @@ export function WhiskyExperience({ data, paged = false, from="/" }: { data: Whis
   const tastingHref=(after="")=>{const params=new URLSearchParams();if(after)params.set('after',after);if(origin!=='/')params.set('from',origin);return `/whisky/${encodeURIComponent(data.id)}${params.size?'?'+params:''}#tastings`;};
   const dominant = dominantFamily(data);
   const top = data.phases.nose.notes.filter((r) => r.level === "descriptor").slice(0,3);
-  return <main className="whisky-shell" style={{ "--whisky-family":`var(--flavor-${dominant})` } as CSSProperties}>
+  return <main className="whisky-shell" style={{ "--whisky-family":dominant?`var(--flavor-${dominant})`:"transparent" } as CSSProperties}>
     <nav className="whisky-nav" aria-label="Page"><Link href={origin}>{origin.startsWith("/search?")?"← Back to results":"← Discover"}</Link><a className="fingerprint-guide-link" href={`/fingerprint-guide?from=${encodeURIComponent(`/whisky/${encodeURIComponent(data.id)}`)}`} onClick={event=>{
       // Capture the live pagination/anchor when activated, including same-page changes.
       event.currentTarget.href=`/fingerprint-guide?from=${encodeURIComponent(window.location.pathname+window.location.search+window.location.hash)}`;
@@ -30,7 +30,7 @@ export function WhiskyExperience({ data, paged = false, from="/" }: { data: Whis
         <h1>{data.name}</h1>
         <div id="whisky-fingerprint" className="hero-print" tabIndex={-1}><Fingerprint data={data} phase={phase} selection={selection} onSelect={select} showDetails={false} /></div>
         {!!top.length && <p className="top-descriptors">{top.map((r)=>r.label).join(" · ")}</p>}
-        {data.phases.nose.total > 0 && <p className="hero-evidence"><span className="family-word">{dominant.charAt(0).toUpperCase()+dominant.slice(1)} to the core:</span> <span className="number">{data.phases.nose.families[dominant]} of {data.phases.nose.total}</span> tastings mention it on the nose.</p>}
+        {dominant && data.phases.nose.total > 0 && <p className="hero-evidence"><span className="family-word">{dominant.charAt(0).toUpperCase()+dominant.slice(1)} to the core:</span> <span className="number">{data.phases.nose.families[dominant]} of {data.phases.nose.total}</span> tastings mention it on the nose.</p>}
         <div className="pooled-rating" role="group" aria-label="Whisky rating">
           {data.pooledRating ? <><p className="pooled-rating-value">{ratingText(data.pooledRating.value)}<span> / 5</span></p><p className="subtle">based on {number(data.pooledRating.n)} {data.pooledRating.n===1?"rating":"ratings"}</p></> : <p className="subtle">No ratings yet</p>}
         </div>

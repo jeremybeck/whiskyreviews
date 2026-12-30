@@ -3,8 +3,12 @@ import { test } from "node:test";
 import { Pool } from "pg";
 import { initialize } from "../src/lib/store.ts";
 import { importCatalog } from "../src/lib/catalog-import.ts";
-import { readWhisky, expressionByName, originalPost, REVIEW_PAGE_SIZE, PHASES } from "../src/lib/whisky-data.ts";
+import { readWhisky, expressionByName, originalPost, REVIEW_PAGE_SIZE, PHASES, FAMILIES, dominantFamily } from "../src/lib/whisky-data.ts";
 import { syntheticCatalog } from "./support/catalog-fixture.ts";
+
+import {catalogWhisky} from "./support/fixture-catalog.ts";
+
+test("dominant family needs positive evidence and keeps fixed-order ties",()=>{const data=catalogWhisky(0);for(const phase of PHASES)for(const family of FAMILIES)data.phases[phase].families[family]=0;assert.equal(dominantFamily(data),null);data.phases.nose.families.floral=2;assert.equal(dominantFamily(data),"floral");data.phases.nose.families.fruity=2;assert.equal(dominantFamily(data),"fruity");});
 
 const real={skip:!process.env.TEST_DATABASE_URL};let serial=0;
 async function database(run:(pool:Pool)=>Promise<void>,load=true) {
