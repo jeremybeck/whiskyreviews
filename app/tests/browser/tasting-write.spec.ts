@@ -39,8 +39,9 @@ for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const
   const deleted=page.waitForResponse(r=>r.url().endsWith('/api/tastings')&&r.request().method()==='DELETE');await confirm.getByRole('button',{name:'Delete',exact:true}).click();expect((await deleted).ok()).toBe(true);expect((await(await page.request.get('/api/tastings?expression=fixture-expression-a')).json()).value.own).toBeNull();await expect(page.getByRole('button',{name:'Write a tasting',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Your tasting'})).toHaveCount(0);await axe(page);
  });
 }
-test('bar chooser, no-match, keyboard picker, six-pick cap and failed-save draft survives reload',async({page,context})=>{
- await signIn(context);await page.goto('/');await page.getByRole('button',{name:'Taste',exact:true}).click();
+for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const theme of ['light','dark'] as const){
+test(`bar chooser ${width} ${theme}, no-match, keyboard picker, six-pick cap and failed-save draft survives reload`,async({page,context})=>{
+ await signIn(context);await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});const cleared=await page.request.delete('/api/tastings',{headers:{origin:'http://localhost:3192'},data:{expressionId:'fixture-catalog-000'}});expect(cleared.ok()).toBe(true);await page.goto('/');await page.getByRole('button',{name:'Taste',exact:true}).click();
  const chooser=page.getByRole('dialog',{name:'Which whisky?',exact:true});await expect(chooser).toBeVisible();
  await chooser.getByLabel('Search whisky or distillery').fill('qqqqqqnomatch');await expect(chooser.getByRole('status')).toContainText('No whisky called');await axe(page);
  await chooser.getByLabel('Search whisky or distillery').fill('Synthetic Oak');await chooser.getByRole('button',{name:/Synthetic Oak 16/}).click();
@@ -55,8 +56,9 @@ test('bar chooser, no-match, keyboard picker, six-pick cap and failed-save draft
  await page.reload();await page.getByRole('button',{name:'Taste',exact:true}).click();await chooser.getByLabel('Search whisky or distillery').fill('Synthetic Oak');await page.getByRole('button',{name:/Synthetic Oak 16/}).click();
  await expect(editor.getByLabel('Nose, in your words')).toHaveValue('Synthetic draft kept across reload');await expect(editor.getByRole('radio',{name:'10',exact:true})).toHaveAttribute('aria-checked','true');
  await page.unroute('**/api/tastings');await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(page.getByRole('button',{name:'Edit your tasting',exact:true})).toBeVisible();const saved=page.getByRole('region',{name:'Your tasting'});await expect(saved).toContainText('Synthetic fruity 0');await expect(saved).toContainText('Something else, not sure what');await expect(saved).not.toContainText('Unavailable flavour');
- await page.getByRole('button',{name:'Edit your tasting',exact:true}).click();const editing=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await editing.getByRole('button',{name:'Delete this tasting',exact:true}).click();await page.getByRole('button',{name:'Delete',exact:true}).click();
+ await page.getByRole('button',{name:'Edit your tasting',exact:true}).click();const editing=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await editing.getByRole('button',{name:'Delete this tasting',exact:true}).click();await page.getByRole('button',{name:'Delete',exact:true}).click();await expect(page.getByRole('button',{name:'Write a tasting',exact:true})).toBeVisible();
 });
+}
 test('HTTP writes require auth/origin and never expose another member tasting; duplicate save updates',async({page,context,browser})=>{
  await signIn(context);await page.goto('/');const own=await page.request.get('/api/tastings?expression=fixture-expression-a');expect(own.ok()).toBe(true);const c=(await own.json()).value;
  const payload={expressionId:c.expressionId,releaseId:null,rating:7.5,picks:{nose:[],palate:[],finish:[]},words:{nose:'Synthetic isolated note',palate:'',finish:''},ontologyVersion:c.ontologyVersion};
