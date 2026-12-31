@@ -6,10 +6,15 @@ import { catalogFrom } from "../lib/catalog-navigation";
 import { ratingText } from "../lib/pooled-rating";
 import { Fingerprint, FamilyBreakdown, familyButtonId, type PrintSelection } from "./flavour-profile";
 import { SimilarWhiskies } from "./similar-whiskies";
+import {TastingPageAction} from './tasting-page-action';
+import {useTastingActions} from './tasting-provider';
+import {OwnTastingView} from './own-tasting';
+import type {OwnTasting} from '../lib/tasting-contract';
 import { TastingRows } from "./tasting-rows";
 import { allTastingsUrl } from "../lib/tastings-navigation";
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-export function WhiskyExperience({ data, paged = false, from="/", pageCursor="" }: { data: WhiskyData; paged?: boolean;from?:string;pageCursor?:string }) {
+export function WhiskyExperience({ data, own=null, ownLabels, ownUnavailable=false, paged = false, from="/", pageCursor="" }: { data: WhiskyData; own?:OwnTasting|null;ownLabels?:Record<string,string>;ownUnavailable?:boolean;paged?: boolean;from?:string;pageCursor?:string }) {
+  const openTasting=useTastingActions();
   const [phase,setPhase]=useState<Phase>("nose");
   const [open,setOpen]=useState<Family|null>(null);
   const [selection,setSelection]=useState<PrintSelection|null>(null);
@@ -28,7 +33,7 @@ export function WhiskyExperience({ data, paged = false, from="/", pageCursor="" 
       event.currentTarget.href=`/fingerprint-guide?from=${encodeURIComponent(window.location.pathname+window.location.search+window.location.hash)}`;
     }}>How to read a fingerprint</a></nav>
     <div className="whisky-columns">
-      <header className="whisky-hero">
+      <header className="whisky-hero staged-whisky-hero">
         <p className="eyebrow whisky-facts">{data.facts.join(" · ") || "Expression profile"}</p>
         <h1>{data.name}</h1>
         <div id="whisky-fingerprint" className="hero-print" tabIndex={-1}><Fingerprint data={data} phase={phase} selection={selection} onSelect={select} showDetails={false} /></div>
@@ -38,10 +43,12 @@ export function WhiskyExperience({ data, paged = false, from="/", pageCursor="" 
           {data.pooledRating ? <><p className="pooled-rating-value">{ratingText(data.pooledRating.value)}<span> / 5</span></p><p className="subtle">based on {number(data.pooledRating.n)} {data.pooledRating.n===1?"rating":"ratings"}</p></> : <p className="subtle">No ratings yet</p>}
         </div>
         {data.tastingCount < 5 && <p className="early-read" role="status">Early read: {number(data.tastingCount)} {data.tastingCount===1 ? "tasting" : "tastings"}. A small evidence base.</p>}
-
+        <TastingPageAction label={own?'Edit your tasting':'Write a tasting'} disabled={ownUnavailable} onClick={()=>openTasting(data.id)} caption={own?`Your rating: ${own.rating.toFixed(1)} / 10 · ${new Date(own.updatedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})}`:undefined}/>
+        {ownUnavailable&&<p className="subtle">Your tasting is unavailable. Please try again.</p>}
       </header>
       <div className="whisky-detail">
         {PHASES.some(p=>data.phases[p].total>0) && <FamilyBreakdown data={data} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />}
+        <OwnTastingView own={own} labels={ownLabels??data.labels}/>
         {(data.reviews.length>0 || paged) && <section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><div className="tastings-section-heading"><h2 id="tastings-title">At the table</h2><Link className="original-link" href={allTastingsUrl(data.id,{source:"all",after:"",from:origin,backAfter:pageCursor})}>All tastings →</Link></div><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
           {!data.reviews.length && <p>No tastings on this page.</p>}
           <TastingRows data={data}/>

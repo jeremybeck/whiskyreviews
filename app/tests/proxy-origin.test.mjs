@@ -102,6 +102,26 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   assert.ok(rendered.includes("Synthetic Oak") && rendered.includes('data-total="12"') && rendered.includes('data-count="8"'));
   assert.equal((rendered.match(/class="tasting-row"/g) ?? []).length,10);
   assert.ok(rendered.includes("More tastings"));
+  // W5a real production handler/storage, with synthetic members and no provider calls.
+  const tastingPayload={expressionId:'fixture-old-a',releaseId:'fixture-release-a',rating:8.5,ontologyVersion:JSON.parse(source.ontologyText).ontology_version,picks:{nose:['peaty.smoky_burnt.smoke'],palate:[],finish:[]},words:{nose:'Synthetic private note',palate:'',finish:''}};
+  const writeHeaders={...member,origin:canonical,'content-type':'application/json'};
+  const unauth=await fetch(base+'/api/tastings',{method:'POST',headers:{...proxy,origin:canonical,'content-type':'application/json'},body:JSON.stringify(tastingPayload)});assert.equal(unauth.status,401);
+  const cross=await fetch(base+'/api/tastings',{method:'POST',headers:{...writeHeaders,origin:'https://external.invalid'},body:JSON.stringify(tastingPayload)});assert.equal(cross.status,403);
+  const put=async(headers,payload=tastingPayload)=>await fetch(base+'/api/tastings',{method:'POST',headers,body:JSON.stringify(payload)});
+  const saved=await(await put(writeHeaders)).json();assert.equal(saved.ok,true);assert.equal(saved.value.expressionId,'fixture-expression-a');
+  const duplicate=await(await put(writeHeaders,{...tastingPayload,rating:9})).json();assert.equal(duplicate.value.id,saved.value.id);assert.equal(duplicate.value.rating,9);
+  const getOwn=async(headers)=>{const response=await fetch(base+'/api/tastings?expression=fixture-expression-a',{headers});assert.equal(response.status,200);assert.ok(response.headers.get('cache-control').includes('no-store'));return (await response.json()).value.own;};
+  assert.equal((await getOwn(member)).rating,9);
+  const ownPage=await(await fetch(base+'/whisky/fixture-expression-a',{headers:member})).text();assert.ok(ownPage.includes('Edit your tasting')&&ownPage.includes('Your tasting')&&ownPage.includes('Synthetic private note'));
+  assert.ok(ownPage.includes('4.0')&&ownPage.includes('based on'));
+  await fixturePool.query("INSERT INTO allowlist(email) VALUES ('other@example.test')");await fixturePool.query("INSERT INTO app_user(google_id,email,display_name) VALUES('google-other','other@example.test','Morgan')");
+  const otherToken=await encode({secret:env.AUTH_SECRET,salt:sessionCookie,token:{sub:'google-other',email:'other@example.test',name:'Morgan'}}),other={...proxy,cookie:`${sessionCookie}=${otherToken}`};
+  assert.equal(await getOwn(other),null);
+  const forged=await put({...other,origin:canonical,'content-type':'application/json'},{...tastingPayload,member_google_id:'google-fixture'});assert.equal(forged.status,400);
+  const remove=async(headers)=>await fetch(base+'/api/tastings',{method:'DELETE',headers:{...headers,origin:canonical,'content-type':'application/json'},body:JSON.stringify({expressionId:'fixture-expression-a'})});
+  assert.equal((await remove(other)).status,200);assert.equal((await getOwn(member)).rating,9);
+  assert.equal((await remove(member)).status,200);assert.equal(await getOwn(member),null);
+  assert.equal((await fixturePool.query('SELECT count(*) FROM tasting_pick')).rows[0].count,'0');
   const more = await (await fetch(base + "/whisky/fixture-expression-a?after=fixture-review-009", {headers:member})).text();
   assert.equal((more.match(/class="tasting-row"/g) ?? []).length,4);
   for(const filter of ['', '?source=reddit']){
