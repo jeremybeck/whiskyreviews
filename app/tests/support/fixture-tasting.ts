@@ -1,9 +1,11 @@
+import {fixtureRemoveWishlist} from './fixture-shelf.ts';
 import {memberPrint} from '../../src/lib/member-print.ts';
 import {syntheticCatalog} from './catalog-fixture.ts';
 import {fixtureWhisky} from './fixture-whisky.ts';
 import {validateTasting,type TastingContext,type TastingResult,type OwnTasting,type SavedTasting} from '../../src/lib/tasting-contract.ts';
 const shared=globalThis as typeof globalThis & {__drammerlyFixtureTastings?:Map<string,OwnTasting>};
 const records=()=>shared.__drammerlyFixtureTastings??=new Map();
+export const fixtureOwnTastings=(member:string)=>[...records()].filter(([k])=>JSON.parse(k)[0]===member).map(([,r])=>r);
 const key=(member:string,id:string)=>JSON.stringify([member,id]);
 export async function fixtureTastingContext(member:string,id:string):Promise<TastingResult<TastingContext>>{
  const whisky=await fixtureWhisky(id,'');if(whisky.state!=='ready')return {ok:false,error:'EXPRESSION_NOT_FOUND'};
@@ -25,7 +27,7 @@ export async function fixtureSaveTasting(member:string,input:unknown):Promise<Ta
  const own=()=>[...records()].filter(([k])=>JSON.parse(k)[0]===member).map(([,r])=>r);
  const before=memberPrint(own(),c.concepts);
  const k=key(member,c.expressionId),old=records().get(k),now=new Date().toISOString();
- const value={...parsed.value,expressionId:c.expressionId,id:old?.id??`synthetic-${member}-${c.expressionId}`,createdAt:old?.createdAt??now,updatedAt:now};records().set(k,value);return {ok:true,value:{...value,reveal:{before,after:memberPrint(own(),c.concepts)}}};
+ const value={...parsed.value,expressionId:c.expressionId,id:old?.id??`synthetic-${member}-${c.expressionId}`,createdAt:old?.createdAt??now,updatedAt:now};records().set(k,value);fixtureRemoveWishlist(member,c.expressionId);return {ok:true,value:{...value,reveal:{before,after:memberPrint(own(),c.concepts)}}};
 }
 export async function fixtureDeleteTasting(member:string,id:string):Promise<TastingResult<null>>{
  const context=await fixtureTastingContext(member,id);if(!context.ok)return context;records().delete(key(member,context.value.expressionId));return {ok:true,value:null};

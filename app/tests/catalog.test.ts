@@ -172,23 +172,23 @@ test("exporter-flattened repeated merges retain immutable history and user refs;
 
 test("user-reference registry detects new migration columns, refuses unresolved rows, never rewrites users", real, async () => database(async (pool) => {
   await importCatalog(pool, fixture);
-  await pool.query("CREATE TABLE favorite (expression_id text, release_id text)");
-  await pool.query("INSERT INTO favorite VALUES ('missing','fixture-release-a')");
+  await pool.query("CREATE TABLE future_saved (expression_id text, release_id text)");
+  await pool.query("INSERT INTO future_saved VALUES ('missing','fixture-release-a')");
   await assert.rejects(() => assertUserReferenceRegistry(pool), code("USER_REFERENCE_REGISTRY_INCOMPLETE"));
-  const registry: UserReference[] = [...USER_REFERENCES, { table: "favorite", column: "expression_id", kind: "expression" }, { table: "favorite", column: "release_id", kind: "release" }];
+  const registry: UserReference[] = [...USER_REFERENCES, { table: "future_saved", column: "expression_id", kind: "expression" }, { table: "future_saved", column: "release_id", kind: "release" }];
   await assert.rejects(() => importCatalog(pool, fixture, { userReferences: registry }), code("UNRESOLVED_ID"));
-  await pool.query("UPDATE favorite SET expression_id = 'fixture-expression-a'");
-  await pool.query("UPDATE favorite SET release_id = 'missing-release'");
+  await pool.query("UPDATE future_saved SET expression_id = 'fixture-expression-a'");
+  await pool.query("UPDATE future_saved SET release_id = 'missing-release'");
   await assert.rejects(() => importCatalog(pool, fixture, { userReferences: registry }), code("UNRESOLVED_ID"));
-  assert.equal((await pool.query("SELECT release_id FROM favorite")).rows[0].release_id, "missing-release");
-  await pool.query("UPDATE favorite SET release_id = 'fixture-release-a'");
+  assert.equal((await pool.query("SELECT release_id FROM future_saved")).rows[0].release_id, "missing-release");
+  await pool.query("UPDATE future_saved SET release_id = 'fixture-release-a'");
   const next = changed((b) => {
     const id = "fixture-expression-b"; b.expressions[0].expression_id = id; b.aliases[0].expression_id = id;
     b.releases[0].expression_id = id; b.reviews[0].expression_id = id; b.fingerprints.forEach((p) => { p.expression_id = id; });
     b.redirects.push({ source_id: "fixture-expression-a", target_id: id });
   });
   await importCatalog(pool, next, { userReferences: registry });
-  assert.equal((await pool.query("SELECT expression_id FROM favorite")).rows[0].expression_id, "fixture-expression-a");
+  assert.equal((await pool.query("SELECT expression_id FROM future_saved")).rows[0].expression_id, "fixture-expression-a");
   assert.equal((await pool.query("SELECT first_seen_hash FROM catalog_redirect WHERE source_id='fixture-old-a'")).rows[0].first_seen_hash, fixtureHash);
   assert.equal((await pool.query("SELECT first_seen_hash FROM catalog_known_id WHERE id='fixture-expression-a'")).rows[0].first_seen_hash, fixtureHash);
 }));

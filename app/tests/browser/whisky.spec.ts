@@ -32,7 +32,7 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
      await expect(page.getByRole("link",{name:/Open original post/}).first()).toHaveAttribute('href',/https:\/\/www.reddit.com/);
     }
     if(id==="fixture-early"){
-     await expect(page.getByRole("status")).toContainText("Early read: 3 tastings");await expect(page.getByTestId("phase-base")).toHaveText("Early read: 3 tastings");
+     await expect(page.getByRole("status").filter({hasText:"Early read: 3 tastings"})).toContainText("Early read: 3 tastings");await expect(page.getByTestId("phase-base")).toHaveText("Early read: 3 tastings");
      await page.locator('[data-family-row="peaty"] button').click();await expect(page.locator('[data-concept="peaty.smoky_burnt.smoke"]')).toContainText("2 of 3");
      await expect(page.locator('[data-mention-bar]')).toHaveCount(0);
     }
@@ -44,7 +44,8 @@ for (const width of [390,1280]) for (const theme of ["light","dark"] as const) {
       await expect(page.locator('.whisky-hero .print-caption')).toHaveCount(0);
       await expect(page.locator('.whisky-hero')).not.toContainText(/Median|on 0–100|Each original rating scale stays separate/);
       await expect(page.getByRole('button',{name:'Write a tasting',exact:true})).toHaveCount(1);
-      await expect(page.getByRole('button',{name:/Saved|Wishlist/})).toHaveCount(0);
+      const saved=page.locator('.shelf-controls').getByRole('button',{name:/Favorite|Saved/}),wishlist=page.locator('.shelf-controls').getByRole('button',{name:/Wishlist|wishlist/});
+      await expect(saved).toBeEnabled();await expect(saved).toHaveAttribute('aria-pressed',/^(true|false)$/);await expect(wishlist).toBeEnabled();await expect(wishlist).toHaveAttribute('aria-pressed',/^(true|false)$/);
       expect(await page.locator('.whisky-hero').evaluate(e=>{const selectors=['h1','.hero-print','.top-descriptors','.hero-evidence','.pooled-rating'];const nodes=selectors.map(s=>e.querySelector(s)).filter(Boolean) as Element[];return nodes.every((n,i)=>!i || !!(nodes[i-1].compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING));})).toBe(true);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

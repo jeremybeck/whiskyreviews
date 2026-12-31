@@ -6,9 +6,9 @@ import {emptyPrint,conceptFamilies,type MentionSnapshot} from './member-print.ts
 import {PHASES,type Concept} from './whisky-data.ts';
 import {validateTasting,blankPicks,type TastingInput,type OwnTasting,type SavedTasting,type TastingContext,type TastingResult,type TastingErrorCode} from './tasting-contract.ts';
 class TastingFault extends Error {constructor(readonly code:TastingErrorCode){super(code);}}
-const fail=(code:TastingErrorCode):never=>{throw new TastingFault(code);};
+export const fail=(code:TastingErrorCode):never=>{throw new TastingFault(code);};
 function safeId(id:string){if(!id||id.length>256)fail('EXPRESSION_NOT_FOUND');}
-async function transaction<T>(pool:Pool,write:boolean,run:(c:PoolClient)=>Promise<T>):Promise<TastingResult<T>>{
+export async function transaction<T>(pool:Pool,write:boolean,run:(c:PoolClient)=>Promise<T>):Promise<TastingResult<T>>{
  let client:PoolClient|undefined,failed=true;
  try{client=await pool.connect();await client.query(write?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');await client.query("SET LOCAL statement_timeout='2000ms'");
   if(write)await client.query('SELECT pg_advisory_xact_lock(74821362)'); // Serializes with catalog replacement and concurrent upserts.
@@ -16,7 +16,7 @@ async function transaction<T>(pool:Pool,write:boolean,run:(c:PoolClient)=>Promis
  }catch(error){if(client)try{await client.query('ROLLBACK');failed=false;}catch{}return {ok:false,error:error instanceof TastingFault?error.code:'UNAVAILABLE'};}
  finally{client?.release(failed);}
 }
-async function canonical(c:PoolClient,id:string,kind:'expression'|'release'){
+export async function canonical(c:PoolClient,id:string,kind:'expression'|'release'){
  safeId(id);
  const row=(await c.query(`WITH RECURSIVE chain AS (
  SELECT $1::text AS id,ARRAY[$1::text] AS path,false AS cycle,0 AS depth
@@ -78,6 +78,11 @@ export async function saveTasting(pool:Pool,member:string,input:unknown):Promise
    ON CONFLICT(member_google_id,expression_id) DO UPDATE SET release_id=EXCLUDED.release_id,rating=EXCLUDED.rating,note=EXCLUDED.note,updated_at=clock_timestamp() RETURNING *`,[old?.id??randomUUID(),member,expressionId,releaseId,data.rating,JSON.stringify(data.words)])).rows[0];
   await c.query('DELETE FROM tasting_pick WHERE tasting_id=$1',[row.id]);
   for(const phase of PHASES)for(const id of [...data.picks[phase]].sort())await c.query('INSERT INTO tasting_pick VALUES($1,$2,$3)',[row.id,phase,id]);
+  // Any successful tasting save fulfils this member's wishlist entry, including historical aliases.
+  await c.query(`WITH RECURSIVE aliases AS (
+   SELECT $1::text AS id,ARRAY[$1::text] AS path
+   UNION ALL SELECT r.source_id,a.path||r.source_id FROM aliases a JOIN catalog_redirect r ON r.kind='expression' AND r.target_id=a.id WHERE cardinality(a.path)<65 AND NOT r.source_id=ANY(a.path)
+  ) DELETE FROM wishlist WHERE member_google_id=$2 AND expression_id IN(SELECT id FROM aliases)`,[expressionId,member]);
   const after=await ownPrint(c,member,meta.ontology.concepts);
   return {...data,reveal:{before,after},id:row.id,expressionId,releaseId,createdAt:row.created_at.toISOString(),updatedAt:row.updated_at.toISOString()};
  });
