@@ -15,6 +15,7 @@ function memoryStore() {
     async allowed(email) { return permitted.has(email); },
     async saveMember(member) { members.set(member.googleId, member); },
     async member(id) { return members.get(id) ?? null; },
+    async updateDisplayName(id,displayName) { const old=members.get(id);if(!old)return false;members.set(id,{...old,displayName});return true; },
   };
   return { store, permitted, members };
 }
@@ -93,8 +94,9 @@ test("real Postgres migration, concurrent startup, persistent CLI removal and di
     const store = new PostgresStore(pool);
     assert.equal(await store.allowed("invited@example.test"), true);
     await store.saveMember({ googleId: "g", email: "invited@example.test", displayName: "Chosen name" });
+    assert.equal(await store.updateDisplayName("g","Edited name"),true);
     await store.saveMember({ googleId: "g", email: "invited@example.test", displayName: "Google changed" });
-    assert.equal((await store.member("g"))?.displayName, "Chosen name");
+    assert.equal((await store.member("g"))?.displayName, "Edited name");
     await changeAllowlist(pool, "remove", "INVITED@example.test");
     await initialize(pool, "invited@example.test");
     assert.equal(await store.allowed("invited@example.test"), false);

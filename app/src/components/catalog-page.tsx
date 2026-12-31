@@ -1,18 +1,17 @@
 import Link from 'next/link';
 import type {CSSProperties} from 'react';
-import { signOut } from '../auth';
 import { getCatalog } from '../lib/catalog-runtime';
 import { catalogUrl, type CatalogInput } from '../lib/catalog-navigation';
 import { FAMILIES } from '../lib/whisky-data';
 import { CatalogList } from './catalog-list';
 import { CatalogSearchForm } from './catalog-search-form';
 const title=(s:string)=>s[0].toUpperCase()+s.slice(1);
-export async function CatalogPage({input,name,email}:{input:CatalogInput;name?:string|null;email?:string|null}){
+export async function CatalogPage({input,name}:{input:CatalogInput;name?:string|null}){
  const result=await getCatalog(input);
  return <main className="catalog-shell"><a className="catalog-skip" href="#catalog-results">Skip to results</a>
   {input.mode==='search'?<><Link className="catalog-back" href="/">← Discover</Link><h1>Search results</h1></>:<header><p className="eyebrow">Your tasting notebook{name?` · ${name}`:''}</p><h1>What&apos;s your kind of whisky?</h1><p className="subtle">A name or a flavour. Start wherever the glass takes you.</p></header>}
   <CatalogContent input={input} result={result}/>
-  {input.mode==='discover'&&<footer className="catalog-footer"><div><p className="subtle">Signed in with Google</p>{email&&<p>{email}</p>}</div><form data-tasting-sign-out action={async()=>{'use server';await signOut({redirectTo:'/'});}}><button className="catalog-quiet-button" type="submit">Sign out</button></form></footer>}
+
  </main>;
 }
 function CatalogContent({input,result}:{input:CatalogInput;result:Awaited<ReturnType<typeof getCatalog>>}){
