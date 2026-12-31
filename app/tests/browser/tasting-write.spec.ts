@@ -5,17 +5,27 @@ const secret='offline-fixture-only-never-a-real-secret-123456789';
 async function signIn(context:BrowserContext,other=false){const name='authjs.session-token',token=await encode({secret,salt:name,token:{sub:other?'google-other':'google-fixture',email:other?'other@example.test':'invited@example.test',name:other?'Morgan':'Alex'}});await context.addCookies([{name,value:token,url:'http://localhost:3192',httpOnly:true,sameSite:'Lax'}]);}
 async function dismissReveal(page:Page){const reveal=page.getByRole('main',{name:/Your (print starts here|taste just moved)\./});await expect(reveal).toBeVisible();await reveal.getByRole('button',{name:'Back to the whisky',exact:true}).click();}
 async function axe(page:Page){expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+async function headerLink(page:Page,width:number,rating?:string){
+ const header=page.locator('.whisky-hero'),row=header.locator('[data-whisky-tasting-action]'),button=row.getByRole('button',{name:rating?'Edit your tasting':'Write a tasting',exact:true});
+ await expect(row).toHaveText(rating?`Your rating: ${rating} / 10 ·Edit your tasting`:'Write a tasting');await expect(button).toBeEnabled();
+ await expect(header.locator('.action-button')).toHaveCount(0);await expect(page.locator('[data-page-action-anchor],[data-page-action-pinned],.tasting-action-pinned')).toHaveCount(0);
+ expect(await row.evaluate(el=>el.previousElementSibling?.tagName==='H1'&&el.nextElementSibling?.id==='whisky-fingerprint')).toBe(true);
+ expect(await row.evaluate(el=>getComputedStyle(el).position)).toBe('static');expect(await button.evaluate(el=>getComputedStyle(el).position)).toBe('static');
+ const box=await button.boundingBox(),title=await header.getByRole('heading',{level:1}).boundingBox(),print=await header.locator('.hero-print').boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.width).toBeGreaterThanOrEqual(44);expect(title!.y+title!.height).toBeLessThanOrEqual(box!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(print!.y);
+ const line=await row.boundingBox(),hero=await header.boundingBox();expect(Math.abs(line!.x+line!.width/2-hero!.x-hero!.width/2)).toBeLessThan(1);
+ if(rating){const prefix=await row.locator('span').boundingBox();expect(Math.abs(prefix!.y+prefix!.height/2-box!.y-box!.height/2)).toBeLessThan(1);await expect(row.locator('span')).not.toHaveAttribute('role','link');}
+ if(width<1024){expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.y+box!.height).toBeLessThanOrEqual((await page.getByRole('navigation',{name:'Main navigation'}).boundingBox())!.y);}
+ for(const y of [100,400,10000,0]){await page.evaluate(y=>window.scrollTo(0,y),y);expect(await row.evaluate(el=>getComputedStyle(el).position)).toBe('static');const link=await button.boundingBox(),nav=await page.getByRole('navigation',{name:'Main navigation'}).boundingBox();if(link!.y+link!.height>0&&link!.y<page.viewportSize()!.height&&nav!.y+nav!.height>0)expect(link!.y+link!.height<=nav!.y||link!.y>=nav!.y+nav!.height).toBe(true);}
+ for(const control of await header.locator('.shelf-controls>div>button').all()){await expect(control).toBeEnabled();await control.evaluate(el=>el.scrollIntoView({block:'center'}));expect(await control.evaluate(el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));})).toBe(true);}
+ await page.evaluate(()=>window.scrollTo(0,0));return button;
+}
 for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const theme of ['light','dark'] as const){
  test(`write tasting ${width} ${theme}: header, save, edit and confirmed delete`,async({page,context})=>{
   await signIn(context);await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
   await page.goto('/whisky/fixture-expression-a');
-  const action=page.getByRole('button',{name:'Write a tasting',exact:true});await expect(action).toBeVisible();
-  await expect(page.locator('[data-page-action-ready]')).toHaveAttribute('data-page-action-ready','true');
-  const pin=page.locator('[data-page-action-pinned]');await expect(pin).toHaveAttribute('data-page-action-pinned',width===360?'true':'false');
-  if(width<1024){const box=await action.boundingBox(),nav=await page.getByRole('navigation',{name:'Main navigation'}).boundingBox();expect(nav!.y-box!.y-box!.height).toBeGreaterThanOrEqual(12);}
-  if(width===360){const rating=await page.getByRole('group',{name:'Whisky rating'}).boundingBox(),surface=await pin.boundingBox();expect(rating!.y>=surface!.y||rating!.y+rating!.height<=surface!.y,JSON.stringify({rating,surface})).toBe(true);}
+  const action=await headerLink(page,width);
   const reddit=await page.getByRole('group',{name:'Whisky rating'}).textContent();
-  await action.click();const editor=page.getByRole('dialog',{name:'Write a tasting',exact:true});await expect(editor).toBeVisible();
+  await action.focus();await page.keyboard.press('Enter');const editor=page.getByRole('dialog',{name:'Write a tasting',exact:true});await expect(editor).toBeVisible();
   await editor.getByLabel('Which release?').selectOption('fixture-release-a');
   await editor.getByRole('radio',{name:'8',exact:true}).click();await editor.getByRole('button',{name:'+ half a point',exact:true}).click();
   await editor.getByLabel('Find a flavour').fill('Smoke');await editor.getByRole('button',{name:/^Smoke ·/}).click();
@@ -24,15 +34,12 @@ for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const
   await editor.getByRole('tab',{name:/Finish/}).click();await editor.getByLabel('Finish, in your words').fill('Synthetic finish words');
   await expect(editor.getByText('Only you can see this tasting for now.')).toBeVisible();await axe(page);
   await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(editor).toHaveCount(0);await dismissReveal(page);
-  const edit=page.getByRole('button',{name:'Edit your tasting',exact:true});await expect(edit).toBeVisible();
-  await expect(pin).toHaveAttribute('data-page-action-pinned',width===360?'true':'false');
-  if(width===360){const rating=await page.getByRole('group',{name:'Whisky rating'}).boundingBox(),surface=await pin.boundingBox();expect(rating!.y>=surface!.y||rating!.y+rating!.height<=surface!.y,JSON.stringify({rating,surface})).toBe(true);}
-  if(width<1024){const box=await edit.boundingBox(),nav=await page.getByRole('navigation',{name:'Main navigation'}).boundingBox();expect(nav!.y-box!.y-box!.height).toBeGreaterThanOrEqual(12);}
+  const edit=await headerLink(page,width,'8.5');
   await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('8.5 / 10');await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('Synthetic palate words');
   await expect(page.getByRole('group',{name:'Whisky rating'})).toHaveText(reddit!);await axe(page);
   await edit.click();const editing=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await expect(editing).toBeVisible();
   await editing.getByRole('radio',{name:'9',exact:true}).click();await expect(editing.locator('.tasting-rating-value')).toHaveText('9.5 /10');await editing.getByRole('button',{name:'Save changes',exact:true}).click();await dismissReveal(page);
-  await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('9.5 / 10');expect((await(await page.request.get('/api/tastings?expression=fixture-expression-a')).json()).value.own.rating).toBe(9.5);
+  await expect(page.locator('[data-whisky-tasting-action]')).toHaveText('Your rating: 9.5 / 10 ·Edit your tasting');await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('9.5 / 10');expect((await(await page.request.get('/api/tastings?expression=fixture-expression-a')).json()).value.own.rating).toBe(9.5);
   await edit.click();await editing.getByRole('button',{name:'Delete this tasting',exact:true}).click();
   const confirm=page.getByRole('dialog',{name:'Delete your tasting of Synthetic Oak?',exact:true});await expect(confirm).toBeVisible();await expect(confirm.getByRole('button',{name:'Keep it',exact:true})).toBeFocused();
   await expect(confirm).toContainText('Your fingerprint will update.');expect(await confirm.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');await axe(page);
