@@ -56,6 +56,7 @@ test("fixture session home, sign out, axe, and revoked-session denial", async ({
   await expect(page.getByRole("heading", { name: "What's your kind of whisky?" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("signed-in.png"), fullPage: true });
+  await page.getByRole("link", {name:"Me",exact:true}).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   expect((await context.cookies()).find((c) => c.name === cookie)).toBeUndefined();

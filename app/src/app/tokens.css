@@ -98,7 +98,7 @@
 }
 
 /* System theme uses the same palette as the explicit .dark theme. */
-@media(prefers-color-scheme:dark) { :root {
+@media(prefers-color-scheme:dark) { :root:not(.light):not(.dark) {
   --background: oklch(0.17 0.012 50);
   --foreground: oklch(0.94 0.012 80);
   --card: oklch(0.21 0.014 50);

@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import { normalizeEmail, type AuthStore } from "./store.ts";
+import {googleDisplayName} from './member-name.ts';
 
 export function authCallbacks(store: () => Promise<AuthStore>): NonNullable<NextAuthConfig["callbacks"]> {
   return {
@@ -8,7 +9,7 @@ export function authCallbacks(store: () => Promise<AuthStore>): NonNullable<Next
       if (account?.provider !== "google" || profile?.email_verified !== true || !email || typeof profile?.sub !== "string" || !profile.sub) return false;
       const db = await store();
       if (!await db.allowed(email)) return false;
-      await db.saveMember({ googleId: profile.sub, email, displayName: (typeof profile.name === "string" && profile.name.trim()) || email.split("@")[0] });
+      await db.saveMember({ googleId: profile.sub, email, displayName: googleDisplayName(profile.name) });
       return true;
     },
     async jwt({ token, account, profile }) {

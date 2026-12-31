@@ -21,7 +21,7 @@ test('R2 no-op open cannot restore v1 over a newer server tasting from another d
  await editor.getByRole('button',{name:'Close edit your tasting',exact:true}).click();
  await page.request.delete('/api/tastings',{headers:{origin},data:{expressionId:id}});
  expect(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('drammerly:tasting:')))).toBe(true);
- await page.goto('/');await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page).toHaveURL(/\/sign-in$/);expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('drammerly:tasting:')))).toEqual([]);
+ await page.goto('/me');await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page).toHaveURL(/\/sign-in$/);expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('drammerly:tasting:')))).toEqual([]);
 });
 for(const width of [360,390])for(const theme of ['light','dark'] as const){
  test(`R2 disabled Save and delete layout ${width} ${theme}`,async({page,context})=>{

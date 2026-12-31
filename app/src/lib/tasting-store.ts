@@ -49,7 +49,7 @@ export async function readTastingContext(pool:Pool,member:string,id:string):Prom
  });
 }
 // Aggregate only this member; no catalog-review fingerprints, ratings, notes or identities leave this query.
-async function ownPrint(c:PoolClient,member:string,concepts:Concept[]):Promise<MentionSnapshot>{
+export async function ownPrint(c:PoolClient,member:string,concepts:Concept[]):Promise<MentionSnapshot>{
  const snapshot=emptyPrint();snapshot.total=Number((await c.query('SELECT count(*) AS n FROM tasting WHERE member_google_id=$1',[member])).rows[0].n);
  const vocabulary=JSON.stringify([...conceptFamilies(concepts)].map(([id,family])=>({id,family})));
  const rows=(await c.query(`SELECT p.phase,v.family,count(DISTINCT t.id) AS n FROM tasting t

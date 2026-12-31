@@ -65,7 +65,8 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .loading-print { width:200px; height:200px; border-radius:50%; border:24px solid var(--muted); margin:20px auto; }
 @media(min-width:1024px) { .whisky-columns { grid-template-columns:360px minmax(0,1fr); gap:64px; } .whisky-hero { position:sticky; top:28px; align-self:start; } .whisky-shell { padding:28px 40px; } .whisky-hero h1 { font-size:2.75rem; } }
 
-@media(prefers-color-scheme:dark) { :root { color-scheme:dark; } }
+ .dark { color-scheme: dark; }
+@media(prefers-color-scheme:dark) { :root:not(.light) { color-scheme:dark; } }
 
 /* Approved readability revision1bbd117: flat called-out colour, labelled print,
    phase-specific ranked families and single-open accessible disclosure. */
@@ -328,7 +329,8 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 @media (min-width: 768px) { .reveal-content { padding-top: 48px; padding-bottom: 48px; } }
 
 /* W7a controls are independent of the existing Write action and pin geometry. */
-.staged-bar .staged-shelf { grid-column: 5; }
+.staged-bar .staged-shelf { grid-column: 4; }
+.staged-bar .staged-me { grid-column: 5; }
 .shelf-controls { margin-top: 16px; text-align: center; }
 .shelf-controls>div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .shelf-controls button,.shelf-quiet { min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; background: var(--background); color: var(--foreground); font: inherit; }
@@ -368,3 +370,31 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .tasting-link { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--primary); font: inherit; white-space: nowrap; cursor: pointer; }
 .tasting-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius); }
 .tasting-link:disabled { color: var(--muted-foreground); cursor: default; }
+
+/* W7 Me: approved screen 13 and staged name/theme states. */
+.me-shell { max-width: 640px; margin: auto; padding: 28px 20px 36px; display: flex; flex-direction: column; gap: 28px; }
+.me-shell header { display: flex; flex-direction: column; gap: 12px; }
+.me-shell p { margin: 0; }
+.me-print { display: flex; justify-content: center; background: radial-gradient(closest-side,color-mix(in oklch,var(--me-family) 22%,transparent),transparent); }
+.me-print .print-frame { width: 312px; }
+.me-count { text-align: center; }
+.me-name-form { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--border); padding-top: 20px; min-width: 0; }
+.me-name-form label { font-size: .875rem; }
+.me-name-form input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; font: inherit; color: var(--foreground); border: 1px solid var(--input); border-radius: var(--radius); background: transparent; }
+.me-name-form input[aria-invalid=true] { border-color: var(--destructive); }
+.name-count { align-self: end; }
+.name-error { color: var(--destructive); font-size: .875rem; overflow-wrap: anywhere; }
+.name-action .action-button { width: 100%; height: auto; overflow-wrap: anywhere; }
+.name-action .action-button:disabled { background: var(--muted); color: var(--muted-foreground); cursor: wait; }
+.name-action-pinned { position: fixed; inset-inline: 0; z-index: 31; width: min(100%,640px); margin-inline: auto; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--background); }
+.me-theme h2 { margin: 0 0 12px; font: 500 1.5rem Georgia,serif; }
+.me-theme-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-bottom: 1px solid var(--border); }
+.me-theme-tabs button { min-width: 0; min-height: 44px; padding: 10px 4px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted-foreground); font: inherit; font-size: .875rem; overflow-wrap: anywhere; }
+.me-theme-tabs button[aria-selected=true] { color: var(--foreground); border-bottom-color: var(--primary); }
+.me-theme [role=tabpanel] { padding-top: 12px; }
+.me-sign-out { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: .875rem; }
+.me-sign-out > div { min-width: 0; overflow-wrap: anywhere; }
+@media(max-width:1023px) { .me-name-long { gap: 20px; } .me-name-long .me-name-form { gap: 8px; padding-top: 12px; } }
+@media(min-width:1024px) { .me-shell { padding: 36px 24px; } }
+
+.me-shell:has([data-name-action-pinned=true]) { padding-bottom: 124px; }
