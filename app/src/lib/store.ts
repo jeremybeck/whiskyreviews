@@ -9,6 +9,9 @@ export interface AuthStore {
   member(googleId: string): Promise<Member | null>;
   updateDisplayName(googleId:string,displayName:string):Promise<boolean>;
 }
+export async function updateMemberName(client:Pick<PoolClient,'query'>,id:string,name:string):Promise<boolean>{
+ return (await client.query('UPDATE app_user SET display_name=$2 WHERE google_id=$1',[id,name])).rowCount===1;
+}
 
 export function normalizeEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -66,7 +69,7 @@ export class PostgresStore implements AuthStore {
     return row ? { googleId: row.google_id, email: row.email, displayName: row.display_name } : null;
   }
   async updateDisplayName(googleId:string,displayName:string):Promise<boolean>{
-    return (await this.pool.query('UPDATE app_user SET display_name=$2 WHERE google_id=$1',[googleId,displayName])).rowCount===1;
+    return updateMemberName(this.pool,googleId,displayName);
   }
 }
 

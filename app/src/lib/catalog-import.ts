@@ -5,6 +5,7 @@ export interface UserReference { table: string; column: string; kind: Kind }
 // Add every future user-table catalog ID column here. Naming convention:
 // expression_id/release_id, optionally prefixed (e.g. favorite_expression_id).
 export const USER_REFERENCES: readonly UserReference[] = [
+  {table:'member_pick',column:'expression_id',kind:'expression'},
   {table:'favorite',column:'expression_id',kind:'expression'},
   {table:'wishlist',column:'expression_id',kind:'expression'},
   {table:'tasting',column:'expression_id',kind:'expression'},
