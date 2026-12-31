@@ -76,7 +76,7 @@ test("production proxy origin: Google initiation and all error redirects", { tim
     assert.equal(response.headers.get("location"), "/sign-in?state=" + state, "error redirects must stay relative to public origin");
   }
   await fixturePool.query("INSERT INTO allowlist(email) VALUES ('invited@example.test')");
-  await fixturePool.query("INSERT INTO app_user(google_id,email,display_name) VALUES ('google-fixture','invited@example.test','Alex')");
+  await fixturePool.query("INSERT INTO app_user(google_id,email,display_name,onboarded_at) VALUES ('google-fixture','invited@example.test','Alex',now())");
   const sessionCookie = "__Secure-authjs.session-token";
   const sessionToken = await encode({ secret: env.AUTH_SECRET, salt: sessionCookie, token: { sub:"google-fixture",email:"invited@example.test",name:"Alex" } });
   const member = { ...proxy, cookie: `${sessionCookie}=${sessionToken}` };

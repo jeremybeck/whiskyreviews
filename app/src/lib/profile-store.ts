@@ -33,6 +33,7 @@ export async function writeFirstOpen(pool:Pool,member:string,input:unknown){
   // Same validated-name SQL primitive as Me, within the onboarding transaction.
   if(parsed.value.displayName&&!await updateMemberName(c,member,parsed.value.displayName))fail('UNAUTHENTICATED');
   const row=await c.query('UPDATE app_user SET onboarded_at=COALESCE(onboarded_at,clock_timestamp()) WHERE google_id=$1',[member]);if(!row.rowCount)fail('UNAUTHENTICATED');
+  if(parsed.value.skip)return null;
   await c.query('DELETE FROM member_pick WHERE member_google_id=$1',[member]);
   for(let i=0;i<selected.length;i++)await c.query('INSERT INTO member_pick(member_google_id,expression_id,position) VALUES($1,$2,$3)',[member,selected[i],i+1]);
   return null;

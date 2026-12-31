@@ -14,7 +14,7 @@ export async function fixtureFirstOpen(member:string,input:unknown){
  const parsed=validateFirstOpen(input);if(!parsed.ok)return parsed;
  if(parsed.value.picks.some(id=>!startingPool(index).some(b=>b.id===id)))return {ok:false,error:'INVALID_INPUT'} as const;
  if(parsed.value.displayName&&!await fixtureStore.updateDisplayName(member,parsed.value.displayName))return {ok:false,error:'UNAUTHENTICATED'} as const;
- records().set(member,parsed.value.picks);return {ok:true,value:null} as const;
+ if(!parsed.value.skip||!records().has(member))records().set(member,parsed.value.picks);return {ok:true,value:null} as const;
 }
 export async function fixturePersonal(member:string){
  const picks=records().get(member)??[],own=fixtureOwnTastings(member),c=await fixtureTastingContext(member,'fixture-expression-a');

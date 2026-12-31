@@ -1,6 +1,6 @@
 import type { AuthStore, Member } from "../../src/lib/store.ts";
 const shared=globalThis as typeof globalThis & {__drammerlyFixtureMembers?:Map<string,Member>};
-const firstMembers=[...['360','390','412','1280'].flatMap(w=>['light','dark'].map(t=>`first-${w}-${t}`)),'first-skip','first-api'];
+const firstMembers=[...['360','390','412','1280'].flatMap(w=>['light','dark'].map(t=>`first-${w}-${t}`)),'first-skip','first-api','personal-reader','personal-tastings'];
 const members=()=>shared.__drammerlyFixtureMembers??=new Map([
  ["google-fixture",{googleId:"google-fixture",email:"invited@example.test",displayName:"Alex"}],
  ["google-other",{googleId:"google-other",email:"other@example.test",displayName:"Morgan"}],

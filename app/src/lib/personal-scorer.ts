@@ -31,10 +31,11 @@ export function personalRecommendations(input:PersonalInput,index:SimilarityInde
  const source=personalSource(input,index),core=leadingFamily(source),ids=canonical(input.picks,input.redirects),seeds=ids.flatMap(id=>index.bottles.find(b=>b.id===id)??[]);
  const excluded=new Set(canonical([...input.excluded,...input.picks,...input.tastings.map(t=>t.expressionId)],input.redirects));
  const anchors=canonical([...input.tastings.slice().sort((a,b)=>b.rating-a.rating||compare(a.expressionId,b.expressionId)).map(t=>t.expressionId),...ids],input.redirects).flatMap(id=>index.bottles.find(b=>b.id===id)??[]);
- const anchor=anchors.find(b=>leadingFamily(b)===core)?.name??(input.tastings.length?'your tastings':'your starting picks');
+ const fallback=input.tastings.length?'your tastings':'your starting picks',anchorBottle=anchors.find(b=>leadingFamily(b)===core),anchor=anchorBottle?.name??fallback;
+ const rate=(b:SimilarityBottle,f:Family)=>PHASES.reduce((n,p)=>n+(b.phases[p].total?b.phases[p].families[f]/b.phases[p].total:0),0)/3;
  const rows=core?similarWhiskies(source,index,input.redirects,{weightedSource:true,idTies:true,excludeSource:false,limit:index.bottles.length}).filter(b=>!excluded.has(b.id)):[];
  const familiar:Recommendation[]=[],sideways:Recommendation[]=[];
  for(const b of rows){const lead=leadingFamily(b);if(lead===core){if(familiar.length<5)familiar.push({...b,reason:`Like ${anchor}: both lead with ${core} notes.`});}
-  else if(lead&&core&&PHASES.reduce((n,p)=>n+(b.phases[p].total?b.phases[p].families[core]/b.phases[p].total:0),0)/3>=.25&&PHASES.reduce((n,p)=>n+(b.phases[p].total?b.phases[p].families[lead]/b.phases[p].total:0)-(source.phases[p].total?source.phases[p].families[lead]/source.phases[p].total:0),0)>0&&sideways.length<5)sideways.push({...b,reason:`Same ${core} core as ${anchor}, with more ${lead} notes.`});}
+  else if(lead&&core&&PHASES.reduce((n,p)=>n+(b.phases[p].total?b.phases[p].families[core]/b.phases[p].total:0),0)/3>=.25&&PHASES.reduce((n,p)=>n+(b.phases[p].total?b.phases[p].families[lead]/b.phases[p].total:0)-(source.phases[p].total?source.phases[p].families[lead]/source.phases[p].total:0),0)>0&&sideways.length<5)sideways.push({...b,reason:`Same ${core} core as ${anchorBottle&&rate(b,lead)>rate(anchorBottle,lead)?anchorBottle.name:fallback}, with more ${lead} notes.`});}
  return {tastingCount:input.tastings.length,pickCount:seeds.length,previewTotal:seedBottle(seeds).tastingCount,print:memberPrint(input.tastings,input.concepts),familiar,sideways,eligibleCount:index.bottles.filter(b=>PHASES.every(p=>b.phases[p].total>=10)&&!excluded.has(b.id)).length};
 }

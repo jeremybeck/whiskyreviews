@@ -17,8 +17,8 @@ export function TastingReveal({value,name,onClose,actionLabel='Back to the whisk
    {!first&&<section aria-labelledby="reveal-changes" className="reveal-changes"><h2 id="reveal-changes">What changed</h2><p className="subtle">How often each family comes up in your tastings, across nose, palate and finish.</p>
     {changes.length?<ul>{changes.map(row=><li key={row.family} data-change-family={row.family}><span className="reveal-family"><span aria-hidden="true" className="family-dot" style={{background:`var(--flavor-${row.family})`}}/>{row.family[0].toUpperCase()+row.family.slice(1)}</span>{' '}<span className="number">{row.before}% → {row.after}%</span> of your tastings <span className="number subtle">({row.change>0?'+':'−'}{Math.abs(row.change)} points)</span></li>)}</ul>:<p className="subtle">Your shape held steady. No family mention rate moved by a whole point.</p>}
    </section>}
-   <Link className="action-button reveal-for-you" href="/for-you" onClick={onForYou}>Show me what’s new</Link>
-   <button type="button" className="catalog-quiet-button" onClick={onClose}>{actionLabel}</button>
+   <div className="reveal-actions"><Link className="action-button reveal-for-you" href="/for-you" onClick={onForYou}>Show me what’s new</Link>
+   <button type="button" className="catalog-quiet-button" onClick={onClose}>{actionLabel}</button></div>
   </div>
  </main>;
 }

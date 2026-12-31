@@ -4,7 +4,7 @@ import {Pool} from 'pg';
 import {FAMILIES,PHASES,type Family,type Phase,type PhaseData} from '../src/lib/whisky-data.ts';
 import {buildSimilarityIndex,type SimilarityBottle} from '../src/lib/whisky-similarity.ts';
 import {personalRecommendations,personalSource,startingPool,type PersonalInput} from '../src/lib/personal-scorer.ts';
-import {validateFirstOpen} from '../src/lib/profile-contract.ts';
+import {validateFirstOpen,personalBasis} from '../src/lib/profile-contract.ts';
 import {initialize,PostgresStore} from '../src/lib/store.ts';
 import {importCatalog,assertUserReferenceRegistry,USER_REFERENCES} from '../src/lib/catalog-import.ts';
 import {syntheticCatalog} from './support/catalog-fixture.ts';
@@ -36,6 +36,13 @@ test('rating weighted own picks blend with seeds until three rated; none of the 
  const third=personalSource({...base,tastings:[one,one,one]},index);assert.equal(third.phases.nose.families.peaty,0);assert.equal(third.phases.nose.families.fruity,3);
  assert.equal(personalRecommendations({...base,tastings:[{...one,expressionId:'same'}],excluded:['side']},index).familiar.length,0);
 });
+test('sideways anchors must also have less of the candidate leading family; zero counts stay out of copy',()=>{
+ const rich={...seed,phases:bottle('seed',{peaty:20,woody:19}).phases};
+ const own=Array.from({length:3},(_,i)=>({expressionId:`own-${i}`,rating:8,picks:picks('peaty')}));
+ const page=personalRecommendations({...base,tastings:own},buildSimilarityIndex([rich,side]));
+ assert.equal(page.sideways[0].reason,'Same peaty core as your tastings, with more woody notes.');
+ for(const [n,p,text] of [[1,0,'1 tasting'],[2,0,'2 tastings'],[0,1,'1 pick'],[0,2,'2 picks'],[1,2,'2 picks and 1 tasting']] as const){assert.ok(personalBasis(n,p).includes(`Based on your ${text} so far`));assert.ok(!personalBasis(n,p).includes('0 picks'));}
+});
 test('First open validates exact DTO, shared name rules, Skip and pick cap',()=>{
  assert.equal(validateFirstOpen({skip:false,picks:['one'],displayName:' Alex '}).ok,true);assert.equal(validateFirstOpen({skip:true,picks:[]}).ok,true);
  for(const x of [null,[],{skip:true,picks:['one']},{skip:false,picks:[],displayName:'Alex'},{skip:false,picks:['one','one'],displayName:'Alex'},{skip:false,picks:['a','b','c','d'],displayName:'Alex'},{skip:false,picks:['one'],displayName:'a@example.test'},{skip:false,picks:['one'],displayName:'Alex',member:'other'}])assert.equal(validateFirstOpen(x).ok,false);
@@ -45,7 +52,7 @@ test('005 is additive/idempotent, onboarding atomic, redirects and guard fail cl
  try{await initialize(pool,'');await importCatalog(pool,await syntheticCatalog());const store=new PostgresStore(pool);
   await store.saveMember({googleId:'a',email:'a@example.test',displayName:'Alex'});await store.saveMember({googleId:'b',email:'b@example.test',displayName:'Morgan'});assert.equal(await isOnboarded(pool,'a'),false);
   assert.ok((await writeFirstOpen(pool,'a',{skip:false,picks:['fixture-old-a'],displayName:'Alex Notebook'})).ok);assert.equal(await isOnboarded(pool,'a'),true);assert.equal(await isOnboarded(pool,'b'),false);assert.equal((await store.member('a'))?.displayName,'Alex Notebook');
-  const before=(await pool.query('SELECT * FROM member_pick')).rows;await initialize(pool,'');assert.deepEqual((await pool.query('SELECT * FROM member_pick')).rows,before);assert.equal(await isOnboarded(pool,'a'),true);
+  const before=(await pool.query('SELECT * FROM member_pick')).rows;assert.ok((await writeFirstOpen(pool,'a',{skip:true,picks:[]})).ok);assert.deepEqual((await pool.query('SELECT * FROM member_pick')).rows,before);await initialize(pool,'');assert.deepEqual((await pool.query('SELECT * FROM member_pick')).rows,before);assert.equal(await isOnboarded(pool,'a'),true);
   await assertUserReferenceRegistry(pool);await assert.rejects(assertUserReferenceRegistry(pool,USER_REFERENCES.filter(x=>x.table!=='member_pick')),/REGISTRY_INCOMPLETE/);
   assert.equal((await writeFirstOpen(pool,'a',{skip:false,picks:['fixture-expression-a','fixture-old-a'],displayName:'Should rollback'})).ok,false);assert.equal((await store.member('a'))?.displayName,'Alex Notebook');assert.deepEqual((await pool.query('SELECT * FROM member_pick')).rows,before);
   const payload={expressionId:'fixture-expression-a',releaseId:null,rating:8,picks:picks('peaty'),words:blankWords(),ontologyVersion:'whiskey-tasting-v1'};assert.ok((await saveTasting(pool,'a',payload)).ok);

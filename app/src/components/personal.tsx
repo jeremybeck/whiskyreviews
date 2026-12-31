@@ -6,6 +6,7 @@ import {useTastingActions} from './tasting-provider';
 import {printData} from '../lib/member-print';
 import {seedBottle,leadingFamily,type PersonalPage} from '../lib/personal-scorer';
 import type {SimilarityBottle} from '../lib/whisky-similarity';
+import {personalBasis} from '../lib/profile-contract';
 import {validateMemberName,NAME_MESSAGES} from '../lib/member-name';
 type Payload={page:PersonalPage;preview:SimilarityBottle;pool:SimilarityBottle[];picks:string[]};
 function usePersonal(){
@@ -44,14 +45,14 @@ export function FirstOpen({name:initialName}:{name:string}){
 }
 export function ForYou(){
  const {data,error,retry}=usePersonal(),open=useTastingActions(),p=data?.page,cold=p&&!p.tastingCount&&!p.pickCount;
- return <main className="personal-shell"><header><p className="eyebrow">Whiskeys you may like</p><h1>The next good glass.</h1><p className="subtle">{cold?'Your next glass starts with a little about you. Taste a whisky or pick a few you love, and suggestions will grow from there.':p?p.tastingCount<3?`Based on your ${p.pickCount} ${p.pickCount===1?'pick':'picks'}${p.tastingCount?` and ${p.tastingCount} ${p.tastingCount===1?'tasting':'tastings'}`:''} so far. It sharpens as you taste.`:`Based on your ${p.tastingCount} rated tastings. A little more your kind of whisky.`:'Reading your taste…'}</p></header>
+ return <main className="personal-shell"><header><p className="eyebrow">Whiskeys you may like</p><h1>The next good glass.</h1><p className="subtle">{cold?'Your next glass starts with a little about you. Taste a whisky or pick a few you love, and suggestions will grow from there.':p?personalBasis(p.tastingCount,p.pickCount):'Reading your taste…'}</p></header>
   {!data&&!error&&<p role="status">Reading your whisky picks…</p>}
   {error&&<div role="alert"><p>Couldn’t load your whisky picks.</p><button type="button" className="action-button" onClick={retry}>Try again</button></div>}
   {p&&data&&(cold?<div className="personal-cold"><button type="button" className="action-button" onClick={()=>open()}>Taste a whisky</button><Link className="catalog-quiet-button" href="/first-open">Pick 3 bottles</Link></div>:<>
    <div className="personal-print"><Fingerprint data={p.tastingCount?printData(p.print):data.preview} size={128} showDetails={false}/></div>
    {!p.tastingCount&&<p className="subtle preview-caption">Starting shape from {p.previewTotal.toLocaleString('en-US')} catalog tastings across {p.pickCount} picks.</p>}
    {p.eligibleCount<10&&<p className="subtle">Only {p.eligibleCount} bottles have enough tastings to suggest from right now.</p>}
-   {([['familiar','More of what you love'],['sideways','A step sideways']] as const).filter(([key])=>p[key].length).map(([key,title])=><section className="personal-group" key={key}><h2>{title}</h2>{p[key].map(b=><Link className="personal-row" href={`/whisky/${encodeURIComponent(b.id)}`} key={b.id}><span aria-hidden="true"><Fingerprint data={b} size={48} names={false} showDetails={false}/></span><span><span className="personal-row-name">{b.name}</span><span className="personal-row-reason">{b.reason}</span></span></Link>)}</section>)}
+   {([['familiar','More of what you love'],['sideways','A step sideways']] as const).filter(([key])=>p[key].length).map(([key,title])=><section className="personal-group" key={key}><h2>{title}</h2>{p[key].map(b=><Link className="personal-row" href={`/whisky/${encodeURIComponent(b.id)}`} key={b.id}><span aria-hidden="true"><Fingerprint data={b} size={48} names={false} showDetails={false}/></span><span><span className="personal-row-name">{b.name}</span><small className="personal-row-count">{b.tastingCount.toLocaleString('en-US')} {b.tastingCount===1?'tasting':'tastings'}</small><span className="personal-row-reason">{b.reason}</span></span></Link>)}</section>)}
    {!p.familiar.length&&!p.sideways.length&&<p role="status">No matching bottles yet. Add flavours to a tasting and your suggestions will grow.</p>}
   </>)}
  </main>;

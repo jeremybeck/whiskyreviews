@@ -425,3 +425,8 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .personal-row-name { display: block; font: 500 1.125rem Georgia,serif; }
 .personal-row-reason { display: block; margin-top: 4px; font-size: .875rem; line-height: 1.5; color: var(--muted-foreground); }
 .reveal-for-you { text-align: center; text-decoration: none; }
+
+.reveal-actions { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.reveal-actions > * { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; }
+.reveal-actions > .action-button { min-height: 48px; }
+.personal-row-count { display: block; margin-top: 4px; font-size: .75rem; color: var(--muted-foreground); }

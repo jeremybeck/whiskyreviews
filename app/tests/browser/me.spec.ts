@@ -10,7 +10,7 @@ for(const width of [360,390,412,1280])for(const theme of ['light','dark'] as con
   await signIn(context);expect((await page.request.post('/api/me',{headers:{origin},data:{displayName:'Alex'}})).ok()).toBe(true);await page.setViewportSize({width,height:width===360?740:844});await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
   await page.goto('/me');const field=page.getByLabel('Display name'),save=page.getByRole('button',{name:'Save name',exact:true});
   await expect(field).toBeEnabled();await expect(page.getByRole('heading',{name:'Good taste, Alex.'})).toBeVisible();await expect(page.getByText('invited@example.test',{exact:true})).toBeVisible();await expect(page.locator('.me-print .print-display-label')).toHaveCount(8);
-  await expect(page.getByRole('link',{name:'Me',exact:true})).toHaveAttribute('aria-current','page');await expect(page.getByRole('link',{name:'For you',exact:true})).toHaveCount(0);await axe(page);
+  await expect(page.getByRole('link',{name:'Me',exact:true})).toHaveAttribute('aria-current','page');await expect(page.getByRole('link',{name:'For you',exact:true})).toBeVisible();await axe(page);
   {
    await field.fill('');await save.click();await expect(page.locator('.me-name-form').getByRole('alert')).toHaveText('Add a name friends will recognise.');await axe(page);
    await field.fill('A'.repeat(41));await save.click();await expect(page.locator('.me-name-form').getByRole('alert')).toHaveText('Use 40 characters or fewer.');await expect(page.getByText('41 / 40',{exact:true})).toBeVisible();

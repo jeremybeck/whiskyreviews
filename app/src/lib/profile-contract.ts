@@ -12,3 +12,9 @@ export function validateFirstOpen(input:unknown):{ok:true;value:FirstOpenInput}|
  const name=validateMemberName({displayName:x.displayName});if(!name.ok)return name;
  return {ok:true,value:{skip:false,picks:x.picks as string[],displayName:name.value}};
 }
+
+export function personalBasis(tastings:number,picks:number):string{
+ if(tastings>=3)return `Based on your ${tastings} rated tastings. A little more your kind of whisky.`;
+ const parts=[picks?`${picks} ${picks===1?'pick':'picks'}`:'',tastings?`${tastings} ${tastings===1?'tasting':'tastings'}`:''].filter(Boolean);
+ return parts.length?`Based on your ${parts.join(' and ')} so far. It sharpens as you taste.`:'Your next glass starts with a little about you.';
+}
