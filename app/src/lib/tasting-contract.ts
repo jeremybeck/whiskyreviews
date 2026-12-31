@@ -1,12 +1,14 @@
+import type {TastingReveal} from './member-print.ts';
 import { PHASES, type Phase, type Concept } from './whisky-data.ts';
 export const TASTING_COPY = {
   privacy:'Only you can see this tasting for now.',
-  deletion:'This removes your tasting from your notebook.',
+  deletion:'Your fingerprint will update.',
   failed:'Couldn’t save your tasting. Your draft is kept on this device. Try again when you’re connected.',
 };
 export const MAX_WORDS_PER_PHASE=1000, MAX_PICKS_PER_PHASE=6, MAX_TASTING_BYTES=32768;
 export interface TastingInput {expressionId:string;releaseId:string|null;rating:number;picks:Record<Phase,string[]>;words:Record<Phase,string>;ontologyVersion:string}
 export interface OwnTasting extends TastingInput {id:string;createdAt:string;updatedAt:string}
+export interface SavedTasting extends OwnTasting {reveal:TastingReveal}
 export interface ReleaseChoice {id:string;label:string}
 export interface TastingContext {expressionId:string;name:string;memberKey:string;ontologyVersion:string;concepts:Concept[];releases:ReleaseChoice[];own:OwnTasting|null}
 export type TastingErrorCode='INVALID_INPUT'|'INVALID_RATING'|'INVALID_PICKS'|'NOTE_TOO_LONG'|'UNKNOWN_CONCEPT'|'CATALOG_CHANGED'|'EXPRESSION_NOT_FOUND'|'RELEASE_MISMATCH'|'CATALOG_CONFLICT'|'UNAVAILABLE'|'UNAUTHENTICATED'|'FORBIDDEN'|'TOO_LARGE'|'RATE_LIMITED';

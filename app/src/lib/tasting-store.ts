@@ -2,8 +2,9 @@ import {CATALOG_SCHEMA_VERSION} from './catalog-version.ts';
 import {catalogCard} from './catalog-reader.ts';
 import {randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
+import {emptyPrint,conceptFamilies,type MentionSnapshot} from './member-print.ts';
 import {PHASES,type Concept} from './whisky-data.ts';
-import {validateTasting,blankPicks,type TastingInput,type OwnTasting,type TastingContext,type TastingResult,type TastingErrorCode} from './tasting-contract.ts';
+import {validateTasting,blankPicks,type TastingInput,type OwnTasting,type SavedTasting,type TastingContext,type TastingResult,type TastingErrorCode} from './tasting-contract.ts';
 class TastingFault extends Error {constructor(readonly code:TastingErrorCode){super(code);}}
 const fail=(code:TastingErrorCode):never=>{throw new TastingFault(code);};
 function safeId(id:string){if(!id||id.length>256)fail('EXPRESSION_NOT_FOUND');}
@@ -47,7 +48,18 @@ export async function readTastingContext(pool:Pool,member:string,id:string):Prom
    releases:releases.map(r=>({id:r.release_id,label:[r.batch&&`Batch ${r.batch}`,r.vintage_year&&`Vintage ${r.vintage_year}`,r.bottling_year&&`Bottled ${r.bottling_year}`,r.abv&&`${r.abv}% ABV`].filter(Boolean).join(' · ')||'Release'})),own:await existing(c,member,resolved)};
  });
 }
-export async function saveTasting(pool:Pool,member:string,input:unknown):Promise<TastingResult<OwnTasting>>{
+// Aggregate only this member; no catalog-review fingerprints, ratings, notes or identities leave this query.
+async function ownPrint(c:PoolClient,member:string,concepts:Concept[]):Promise<MentionSnapshot>{
+ const snapshot=emptyPrint();snapshot.total=Number((await c.query('SELECT count(*) AS n FROM tasting WHERE member_google_id=$1',[member])).rows[0].n);
+ const vocabulary=JSON.stringify([...conceptFamilies(concepts)].map(([id,family])=>({id,family})));
+ const rows=(await c.query(`SELECT p.phase,v.family,count(DISTINCT t.id) AS n FROM tasting t
+ JOIN tasting_pick p ON p.tasting_id=t.id
+ JOIN jsonb_to_recordset($2::jsonb) AS v(id text,family text) ON v.id=p.concept_id
+ WHERE t.member_google_id=$1 GROUP BY p.phase,v.family`,[member,vocabulary])).rows;
+ for(const row of rows)snapshot.counts[row.phase as keyof typeof snapshot.counts][row.family as keyof typeof snapshot.counts.nose]=Number(row.n);
+ return snapshot;
+}
+export async function saveTasting(pool:Pool,member:string,input:unknown):Promise<TastingResult<SavedTasting>>{
  const parsed=validateTasting(input);if(!parsed.ok)return parsed;
  return transaction(pool,true,async c=>{
   const data=parsed.value,expressionId=await canonical(c,data.expressionId,'expression');
@@ -59,14 +71,15 @@ export async function saveTasting(pool:Pool,member:string,input:unknown):Promise
   if(PHASES.some(p=>data.picks[p].some(id=>!known.has(id))))fail('UNKNOWN_CONCEPT');
   let releaseId:string|null=null;
   if(data.releaseId){releaseId=await canonical(c,data.releaseId,'release');if(!(await c.query('SELECT 1 FROM catalog_release WHERE release_id=$1 AND expression_id=$2',[releaseId,expressionId])).rowCount)fail('RELEASE_MISMATCH');}
-  const old=await existing(c,member,expressionId);
+  const old=await existing(c,member,expressionId),before=await ownPrint(c,member,meta.ontology.concepts);
   // Follow an imported redirect on edit without replacing the tasting's identity/history.
   if(old)await c.query('UPDATE tasting SET expression_id=$1 WHERE id=$2 AND member_google_id=$3',[expressionId,old.id,member]);
   const row=(await c.query(`INSERT INTO tasting(id,member_google_id,expression_id,release_id,rating,note) VALUES($1,$2,$3,$4,$5,$6)
    ON CONFLICT(member_google_id,expression_id) DO UPDATE SET release_id=EXCLUDED.release_id,rating=EXCLUDED.rating,note=EXCLUDED.note,updated_at=clock_timestamp() RETURNING *`,[old?.id??randomUUID(),member,expressionId,releaseId,data.rating,JSON.stringify(data.words)])).rows[0];
   await c.query('DELETE FROM tasting_pick WHERE tasting_id=$1',[row.id]);
   for(const phase of PHASES)for(const id of [...data.picks[phase]].sort())await c.query('INSERT INTO tasting_pick VALUES($1,$2,$3)',[row.id,phase,id]);
-  return {...data,id:row.id,expressionId,releaseId,createdAt:row.created_at.toISOString(),updatedAt:row.updated_at.toISOString()};
+  const after=await ownPrint(c,member,meta.ontology.concepts);
+  return {...data,reveal:{before,after},id:row.id,expressionId,releaseId,createdAt:row.created_at.toISOString(),updatedAt:row.updated_at.toISOString()};
  });
 }
 export async function deleteTasting(pool:Pool,member:string,id:string):Promise<TastingResult<null>>{

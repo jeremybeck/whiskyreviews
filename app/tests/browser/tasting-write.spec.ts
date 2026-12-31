@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {encode} from 'next-auth/jwt';
 const secret='offline-fixture-only-never-a-real-secret-123456789';
 async function signIn(context:BrowserContext,other=false){const name='authjs.session-token',token=await encode({secret,salt:name,token:{sub:other?'google-other':'google-fixture',email:other?'other@example.test':'invited@example.test',name:other?'Morgan':'Alex'}});await context.addCookies([{name,value:token,url:'http://localhost:3192',httpOnly:true,sameSite:'Lax'}]);}
+async function dismissReveal(page:Page){const reveal=page.getByRole('main',{name:/Your (print starts here|taste just moved)\./});await expect(reveal).toBeVisible();await reveal.getByRole('button',{name:'Back to the whisky',exact:true}).click();}
 async function axe(page:Page){expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const theme of ['light','dark'] as const){
  test(`write tasting ${width} ${theme}: header, save, edit and confirmed delete`,async({page,context})=>{
@@ -22,7 +23,7 @@ for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const
   await editor.getByRole('tab',{name:/Palate/}).click();await editor.getByLabel('Find a flavour').fill('Smoky');await editor.getByRole('button',{name:/^Smoky and burnt ·/}).click();await editor.getByLabel('Palate, in your words').fill('Synthetic palate words');
   await editor.getByRole('tab',{name:/Finish/}).click();await editor.getByLabel('Finish, in your words').fill('Synthetic finish words');
   await expect(editor.getByText('Only you can see this tasting for now.')).toBeVisible();await axe(page);
-  await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(editor).toHaveCount(0);
+  await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(editor).toHaveCount(0);await dismissReveal(page);
   const edit=page.getByRole('button',{name:'Edit your tasting',exact:true});await expect(edit).toBeVisible();
   await expect(pin).toHaveAttribute('data-page-action-pinned',width===360?'true':'false');
   if(width===360){const rating=await page.getByRole('group',{name:'Whisky rating'}).boundingBox(),surface=await pin.boundingBox();expect(rating!.y>=surface!.y||rating!.y+rating!.height<=surface!.y,JSON.stringify({rating,surface})).toBe(true);}
@@ -30,11 +31,11 @@ for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const
   await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('8.5 / 10');await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('Synthetic palate words');
   await expect(page.getByRole('group',{name:'Whisky rating'})).toHaveText(reddit!);await axe(page);
   await edit.click();const editing=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await expect(editing).toBeVisible();
-  await editing.getByRole('radio',{name:'9',exact:true}).click();await expect(editing.locator('.tasting-rating-value')).toHaveText('9.5 /10');await editing.getByRole('button',{name:'Save changes',exact:true}).click();
+  await editing.getByRole('radio',{name:'9',exact:true}).click();await expect(editing.locator('.tasting-rating-value')).toHaveText('9.5 /10');await editing.getByRole('button',{name:'Save changes',exact:true}).click();await dismissReveal(page);
   await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('9.5 / 10');expect((await(await page.request.get('/api/tastings?expression=fixture-expression-a')).json()).value.own.rating).toBe(9.5);
   await edit.click();await editing.getByRole('button',{name:'Delete this tasting',exact:true}).click();
   const confirm=page.getByRole('dialog',{name:'Delete your tasting of Synthetic Oak?',exact:true});await expect(confirm).toBeVisible();await expect(confirm.getByRole('button',{name:'Keep it',exact:true})).toBeFocused();
-  await expect(confirm).toContainText('This removes your tasting from your notebook.');expect(await confirm.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');await axe(page);
+  await expect(confirm).toContainText('Your fingerprint will update.');expect(await confirm.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');await axe(page);
   await confirm.getByRole('button',{name:'Keep it',exact:true}).click();await expect(confirm).not.toBeVisible();await editing.getByRole('button',{name:'Delete this tasting',exact:true}).click();
   const deleted=page.waitForResponse(r=>r.url().endsWith('/api/tastings')&&r.request().method()==='DELETE');await confirm.getByRole('button',{name:'Delete',exact:true}).click();expect((await deleted).ok()).toBe(true);expect((await(await page.request.get('/api/tastings?expression=fixture-expression-a')).json()).value.own).toBeNull();await expect(page.getByRole('button',{name:'Write a tasting',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Your tasting'})).toHaveCount(0);await axe(page);
  });
@@ -55,7 +56,7 @@ test(`bar chooser ${width} ${theme}, no-match, keyboard picker, six-pick cap and
  await page.route('**/api/tastings',route=>route.request().method()==='POST'?route.abort():route.continue());await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(editor.getByRole('alert')).toContainText('Your draft is kept on this device.');await axe(page);
  await page.reload();await page.getByRole('button',{name:'Taste',exact:true}).click();await chooser.getByLabel('Search whisky or distillery').fill('Synthetic Oak');await page.getByRole('button',{name:/Synthetic Oak 16/}).click();
  await expect(editor.getByLabel('Nose, in your words')).toHaveValue('Synthetic draft kept across reload');await expect(editor.getByRole('radio',{name:'10',exact:true})).toHaveAttribute('aria-checked','true');
- await page.unroute('**/api/tastings');await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(page.getByRole('button',{name:'Edit your tasting',exact:true})).toBeVisible();const saved=page.getByRole('region',{name:'Your tasting'});await expect(saved).toContainText('Synthetic fruity 0');await expect(saved).toContainText('Something else, not sure what');await expect(saved).not.toContainText('Unavailable flavour');
+ await page.unroute('**/api/tastings');await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await dismissReveal(page);await expect(page.getByRole('button',{name:'Edit your tasting',exact:true})).toBeVisible();const saved=page.getByRole('region',{name:'Your tasting'});await expect(saved).toContainText('Synthetic fruity 0');await expect(saved).toContainText('Something else, not sure what');await expect(saved).not.toContainText('Unavailable flavour');
  await page.getByRole('button',{name:'Edit your tasting',exact:true}).click();const editing=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await editing.getByRole('button',{name:'Delete this tasting',exact:true}).click();await page.getByRole('button',{name:'Delete',exact:true}).click();await expect(page.getByRole('button',{name:'Write a tasting',exact:true})).toBeVisible();
 });
 }

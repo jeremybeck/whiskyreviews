@@ -1,6 +1,7 @@
+import {memberPrint} from '../../src/lib/member-print.ts';
 import {syntheticCatalog} from './catalog-fixture.ts';
 import {fixtureWhisky} from './fixture-whisky.ts';
-import {validateTasting,type TastingContext,type TastingResult,type OwnTasting} from '../../src/lib/tasting-contract.ts';
+import {validateTasting,type TastingContext,type TastingResult,type OwnTasting,type SavedTasting} from '../../src/lib/tasting-contract.ts';
 const shared=globalThis as typeof globalThis & {__drammerlyFixtureTastings?:Map<string,OwnTasting>};
 const records=()=>shared.__drammerlyFixtureTastings??=new Map();
 const key=(member:string,id:string)=>JSON.stringify([member,id]);
@@ -16,13 +17,15 @@ export async function fixtureTastingContext(member:string,id:string):Promise<Tas
  return {ok:true,value:{expressionId:whisky.whisky.id,name:whisky.whisky.name,memberKey:member,ontologyVersion:ontology.ontology_version,concepts:ontology.concepts,
   releases:id.startsWith('fixture-catalog-')?[]:[{id:'fixture-release-a',label:'Batch Fixture'}],own:records().get(key(member,whisky.whisky.id))??null}};
 }
-export async function fixtureSaveTasting(member:string,input:unknown):Promise<TastingResult<OwnTasting>>{
+export async function fixtureSaveTasting(member:string,input:unknown):Promise<TastingResult<SavedTasting>>{
  const parsed=validateTasting(input);if(!parsed.ok)return parsed;const context=await fixtureTastingContext(member,parsed.value.expressionId);if(!context.ok)return context;
  const c=context.value;if(c.ontologyVersion!==parsed.value.ontologyVersion)return {ok:false,error:'CATALOG_CHANGED'};
  if(Object.values(parsed.value.picks).flat().some(id=>!c.concepts.some(x=>x.concept_id===id)))return {ok:false,error:'UNKNOWN_CONCEPT'};
  if(parsed.value.releaseId&&!c.releases.some(x=>x.id===parsed.value.releaseId))return {ok:false,error:'RELEASE_MISMATCH'};
+ const own=()=>[...records()].filter(([k])=>JSON.parse(k)[0]===member).map(([,r])=>r);
+ const before=memberPrint(own(),c.concepts);
  const k=key(member,c.expressionId),old=records().get(k),now=new Date().toISOString();
- const value={...parsed.value,expressionId:c.expressionId,id:old?.id??`synthetic-${member}-${c.expressionId}`,createdAt:old?.createdAt??now,updatedAt:now};records().set(k,value);return {ok:true,value};
+ const value={...parsed.value,expressionId:c.expressionId,id:old?.id??`synthetic-${member}-${c.expressionId}`,createdAt:old?.createdAt??now,updatedAt:now};records().set(k,value);return {ok:true,value:{...value,reveal:{before,after:memberPrint(own(),c.concepts)}}};
 }
 export async function fixtureDeleteTasting(member:string,id:string):Promise<TastingResult<null>>{
  const context=await fixtureTastingContext(member,id);if(!context.ok)return context;records().delete(key(member,context.value.expressionId));return {ok:true,value:null};
