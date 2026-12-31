@@ -308,3 +308,9 @@ body:has([data-page-action-pinned=true]) .tasting-notice { bottom: 184px; }
 @media (min-width: 1024px) { .app-shell:has(.staged-bar) { display: flex; flex-direction: column; } .staged-bar { position: static; order: -1; width: 100%; max-width: none; } .staged-bar nav { max-width: 1100px; margin: auto; border-top: 0; padding: 12px 20px; align-items: center; } .staged-bar button { margin-block: 0; } .has-tasting-bar { padding-bottom: 40px; } .tasting-notice { bottom: 24px; } }
 
 .tasting-choice-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+/* W5a R2: retain readable labels while making unavailable actions visibly pale. */
+.tasting-save .action-button:disabled { background: color-mix(in oklch,var(--primary) 50%,var(--popover)); color: var(--foreground); cursor: default; }
+.tasting-delete-dialog>div { flex-direction: column; align-items: stretch; }
+.tasting-delete-dialog>div>button { width: 100%; }
+.tasting-delete-dialog .tasting-quiet:focus { outline: 2px solid var(--primary); outline-offset: 2px; }

@@ -2,6 +2,7 @@
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import Link from 'next/link';
+import {clearTastingDrafts} from '../lib/tasting-draft';
 import {TastingSheet} from './tasting-sheet';
 import {Fingerprint} from './flavour-profile';
 import type {WhiskyData} from '../lib/whisky-data';
@@ -14,6 +15,7 @@ export function TastingProvider({children}:{children:ReactNode}){
  const visible=pathname==='/'||pathname==='/search'||pathname.startsWith('/whisky/');
  useEffect(()=>{if(!visible){setOpen(null);setContext(null);setNotice('');}},[visible]);
  useEffect(()=>{try{const raw=sessionStorage.getItem('drammerly:tasting-notice');if(raw){sessionStorage.removeItem('drammerly:tasting-notice');const saved=JSON.parse(raw);if(saved.path===pathname&&['Tasting saved','Tasting deleted'].includes(saved.message))setNotice(saved.message);}}catch{}},[pathname]);
+ useEffect(()=>{const signOut=(event:Event)=>{if(event.target instanceof HTMLFormElement&&event.target.hasAttribute('data-tasting-sign-out'))try{clearTastingDrafts(localStorage);}catch{}};document.addEventListener('submit',signOut,true);return()=>document.removeEventListener('submit',signOut,true);},[]);
  const begin=(id?:string)=>{setNotice('');setError(false);setContext(null);setOpen(id??'');};
  useEffect(()=>{if(!open)return;const abort=new AbortController();setError(false);setContext(null);void fetch(`/api/tastings?expression=${encodeURIComponent(open)}`,{signal:abort.signal,cache:'no-store'}).then(r=>r.json()).then(r=>{if(!abort.signal.aborted){if(r.ok)setContext(r.value);else setError(true);}}).catch(()=>{if(!abort.signal.aborted)setError(true);});return()=>abort.abort();},[open]);
  const close=()=>{setOpen(null);setContext(null);};
