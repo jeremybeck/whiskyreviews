@@ -5,7 +5,7 @@ import {TastingSheet} from './tasting-sheet';
 import {encodeTastingDraft,restoreTastingDraft,tastingDraftKey} from '../lib/tasting-draft';
 import {TastingPicker} from './tasting-picker';
 import {draftFromContext,TASTING_COPY,type TastingInput,type TastingContext,type TastingErrorCode} from '../lib/tasting-contract';
-export function TastingEditor({context,onClose,onSaved}:{context:TastingContext;onClose:()=>void;onSaved:(id:string,deleted:boolean,reveal?:TastingReveal)=>void}){
+export function TastingEditor({context,onClose,onSaved,fromWishlist=false}:{context:TastingContext;fromWishlist?:boolean;onClose:()=>void;onSaved:(id:string,deleted:boolean,reveal?:TastingReveal)=>void}){
  const [draft,setDraft]=useState<TastingInput>(()=>draftFromContext(context));
  const [loaded,setLoaded]=useState(false),[stored,setStored]=useState(false),[restored,setRestored]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<TastingErrorCode|null>(null),[confirm,setConfirm]=useState(false);
  const pending=useRef(false),confirmRef=useRef<HTMLDialogElement>(null),keepRef=useRef<HTMLButtonElement>(null);
@@ -27,6 +27,7 @@ export function TastingEditor({context,onClose,onSaved}:{context:TastingContext;
   <form className="tasting-editor" onSubmit={event=>{event.preventDefault();void write();}}>
    {error&&<p role="alert" className="tasting-error">{error==='CATALOG_CHANGED'?'The catalog changed. Close and reopen this editor, then check your restored draft.':error==='UNKNOWN_CONCEPT'?'A picked flavour is no longer available. Remove it before saving.':error==='RELEASE_MISMATCH'?'Choose a release from this bottle, or Not sure.':error==='RATE_LIMITED'?(stored?'Too many attempts. Your draft is kept; wait a minute and try again.':'Too many attempts. Keep this page open and try again in a minute.'):stored?TASTING_COPY.failed:'Couldn’t save your tasting. Keep this page open to retain your draft.'}</p>}
    <div className="tasting-sheet-body">
+    {fromWishlist&&<p className="subtle">Saving this tasting removes it from your wishlist and adds it to My tastings.</p>}
     {restored&&<p role="status" className="subtle">Restored a draft kept on this device.</p>}
     {!!context.releases.length&&<label className="tasting-release">Which release? <span className="subtle">(optional)</span><select value={draft.releaseId??''} disabled={busy} onChange={e=>updateDraft({...draft,releaseId:e.target.value||null})}><option value="">Not sure</option>{draft.releaseId&&!context.releases.some(r=>r.id===draft.releaseId)&&<option value={draft.releaseId}>Previously selected release</option>}{context.releases.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label>}
     <fieldset className="tasting-rating" disabled={busy}><legend>{context.own?'Edit your rating':'Your rating'}</legend><p className="tasting-rating-value" aria-live="polite" aria-atomic="true">{draft.rating?draft.rating.toFixed(1):'—'}<span> /10</span></p>

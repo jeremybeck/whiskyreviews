@@ -332,3 +332,39 @@ body:has([data-page-action-pinned=true]) .tasting-notice { bottom: 184px; }
 @keyframes reveal-in { from { opacity: .3; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .reveal-print { animation: none; } }
 @media (min-width: 768px) { .reveal-content { padding-top: 48px; padding-bottom: 48px; } }
+
+/* W7a controls are independent of the existing Write action and pin geometry. */
+.staged-bar .staged-shelf { grid-column: 5; }
+.shelf-controls { margin-top: 16px; text-align: center; }
+.shelf-controls>div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.shelf-controls button,.shelf-quiet { min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; background: var(--background); color: var(--foreground); font: inherit; }
+.shelf-controls button[aria-pressed=true] { background: var(--muted); }
+.shelf-controls button:disabled { cursor: default; }
+.shelf-controls p { font-size: 13px; line-height: 1.6; }
+.shelf-controls button:focus-visible,.shelf-quiet:focus-visible,.shelf-tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.shelf-shell { width: min(100%,800px); margin: auto; padding: 24px 20px 40px; }
+.shelf-shell h1 { margin: 8px 0 28px; }
+.shelf-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+.shelf-tabs button { min-height: 44px; padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 14px; }
+.shelf-tabs button[aria-selected=true] { color: var(--foreground); border-bottom-color: var(--primary); }
+.shelf-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.shelf-tile { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.shelf-bottle { color: var(--foreground); text-decoration: none; min-height: 48px; display: flex; align-items: center; gap: 12px; font: 500 18px/1.3 Georgia,serif; overflow-wrap: anywhere; }
+.shelf-tile .shelf-bottle { flex-direction: column; align-items: flex-start; gap: 12px; font-size: 16px; }
+.shelf-row { padding-block: 16px; border-top: 1px solid var(--border); min-width: 0; }
+.shelf-row .shelf-quiet { margin-block: 8px; width: 100%; }
+.shelf-row .own-tasting { margin: 16px 0; }
+.shelf-row .own-tasting h2 { font-size: 18px; }
+.shelf-row .own-tasting p { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.shelf-row>p,.shelf-empty p { font-size: 14px; line-height: 1.6; }
+.shelf-empty { padding-block: 24px; }
+.shelf-empty .action-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.shelf-error { padding: 16px; border: 1px solid var(--primary); border-radius: var(--radius); margin-bottom: 20px; font-size: 14px; }
+.shelf-more { margin-top: 24px; width: 100%; }
+@media (min-width: 640px) { .shelf-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+
+.shelf-tile { padding: 12px; min-height: 192px; }
+.shelf-tile .shelf-bottle { min-height: 166px; width: 100%; text-align: center; align-items: center; gap: 8px; }
+.shelf-bottle-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.shelf-bottle-copy small { font: 400 12px/1.6 system-ui,sans-serif; color: var(--muted-foreground); }
+.shelf-month { margin: 28px 0 12px; font: 500 24px Georgia,serif; }

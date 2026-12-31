@@ -6,6 +6,7 @@ import { catalogFrom } from "../lib/catalog-navigation";
 import { ratingText } from "../lib/pooled-rating";
 import { Fingerprint, FamilyBreakdown, familyButtonId, type PrintSelection } from "./flavour-profile";
 import { SimilarWhiskies } from "./similar-whiskies";
+import {ShelfControls} from './shelf-controls';
 import {TastingPageAction} from './tasting-page-action';
 import {useTastingActions} from './tasting-provider';
 import {OwnTastingView} from './own-tasting';
@@ -45,6 +46,7 @@ export function WhiskyExperience({ data, own=null, ownLabels, ownUnavailable=fal
         {data.tastingCount < 5 && <p className="early-read" role="status">Early read: {number(data.tastingCount)} {data.tastingCount===1 ? "tasting" : "tastings"}. A small evidence base.</p>}
         <TastingPageAction label={own?'Edit your tasting':'Write a tasting'} disabled={ownUnavailable} onClick={()=>openTasting(data.id)} caption={own?`Your rating: ${own.rating.toFixed(1)} / 10 · ${new Date(own.updatedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})}`:undefined}/>
         {ownUnavailable&&<p className="subtle">Your tasting is unavailable. Please try again.</p>}
+        <ShelfControls id={data.id}/>
       </header>
       <div className="whisky-detail">
         {PHASES.some(p=>data.phases[p].total>0) && <FamilyBreakdown data={data} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />}
