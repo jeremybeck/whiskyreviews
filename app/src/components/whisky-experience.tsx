@@ -7,7 +7,6 @@ import { ratingText } from "../lib/pooled-rating";
 import { Fingerprint, FamilyBreakdown, familyButtonId, type PrintSelection } from "./flavour-profile";
 import { SimilarWhiskies } from "./similar-whiskies";
 import {ShelfControls} from './shelf-controls';
-import {TastingPageAction} from './tasting-page-action';
 import {useTastingActions} from './tasting-provider';
 import {OwnTastingView} from './own-tasting';
 import type {OwnTasting} from '../lib/tasting-contract';
@@ -37,6 +36,7 @@ export function WhiskyExperience({ data, own=null, ownLabels, ownUnavailable=fal
       <header className="whisky-hero staged-whisky-hero">
         <p className="eyebrow whisky-facts">{data.facts.join(" · ") || "Expression profile"}</p>
         <h1>{data.name}</h1>
+        <div className="header-tasting-link" data-whisky-tasting-action>{own&&<span>Your rating: {own.rating.toFixed(1)} / 10 ·</span>}<button className="tasting-link" type="button" disabled={ownUnavailable} onClick={()=>openTasting(data.id)}>{own?'Edit your tasting':'Write a tasting'}</button></div>
         <div id="whisky-fingerprint" className="hero-print" tabIndex={-1}><Fingerprint data={data} phase={phase} selection={selection} onSelect={select} showDetails={false} /></div>
         {!!top.length && <p className="top-descriptors">{top.map((r)=>r.label).join(" · ")}</p>}
         {dominant && data.phases.nose.total > 0 && <p className="hero-evidence"><span className="family-word">{dominant.charAt(0).toUpperCase()+dominant.slice(1)} to the core:</span> <span className="number">{data.phases.nose.families[dominant]} of {data.phases.nose.total}</span> tastings mention it on the nose.</p>}
@@ -44,7 +44,6 @@ export function WhiskyExperience({ data, own=null, ownLabels, ownUnavailable=fal
           {data.pooledRating ? <><p className="pooled-rating-value">{ratingText(data.pooledRating.value)}<span> / 5</span></p><p className="subtle">based on {number(data.pooledRating.n)} {data.pooledRating.n===1?"rating":"ratings"}</p></> : <p className="subtle">No ratings yet</p>}
         </div>
         {data.tastingCount < 5 && <p className="early-read" role="status">Early read: {number(data.tastingCount)} {data.tastingCount===1 ? "tasting" : "tastings"}. A small evidence base.</p>}
-        <TastingPageAction label={own?'Edit your tasting':'Write a tasting'} disabled={ownUnavailable} onClick={()=>openTasting(data.id)} caption={own?`Your rating: ${own.rating.toFixed(1)} / 10 · ${new Date(own.updatedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})}`:undefined}/>
         {ownUnavailable&&<p className="subtle">Your tasting is unavailable. Please try again.</p>}
         <ShelfControls id={data.id}/>
       </header>
