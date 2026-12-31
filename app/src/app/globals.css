@@ -364,7 +364,7 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .shelf-month { margin: 28px 0 12px; font: 500 24px Georgia,serif; }
 
 /* Approved42fc951: one tasting action in normal header flow, with no pin lifecycle. */
-.header-tasting-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; max-width: 100%; font-size: 14px; white-space: nowrap; }
+.header-tasting-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-height: 44px; max-width: 100%; font-size: 14px; white-space: nowrap; }
 .tasting-link { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--primary); font: inherit; white-space: nowrap; cursor: pointer; }
 .tasting-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius); }
 .tasting-link:disabled { color: var(--muted-foreground); cursor: default; }

@@ -2,6 +2,21 @@ import {test,expect,type Page,type BrowserContext} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {encode} from 'next-auth/jwt';
 const secret='offline-fixture-only-never-a-real-secret-123456789';
+test('header Edit remains on screen and clickable with large text at 360',async({page,context})=>{
+ await signIn(context);await page.setViewportSize({width:360,height:740});const id='fixture-catalog-044',origin='http://localhost:3192';
+ const c=(await(await page.request.get(`/api/tastings?expression=${id}`)).json()).value;
+ expect((await page.request.post('/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating:10,picks:{nose:[],palate:[],finish:[]},words:{nose:'',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
+ try{await page.goto(`/whisky/${id}`);const row=page.locator('[data-whisky-tasting-action]'),edit=row.getByRole('button',{name:'Edit your tasting',exact:true});
+  await expect(page.locator('.shelf-controls').getByRole('button',{name:/Favorite|Saved/})).toBeEnabled();
+  const base=await row.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+  for(const scale of [1.5,2]){
+   // Scale the actual row font: its px-based default is unaffected by root-font changes.
+   await row.evaluate((el,size)=>{el.style.fontSize=`${size}px`;},base*scale);
+   const box=await edit.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(360);expect(box!.height).toBeGreaterThanOrEqual(44);
+   await axe(page);await edit.click();const dialog=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await expect(dialog).toBeVisible();await expect(dialog.getByText('Synthetic Reserve 44',{exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Close edit your tasting',exact:true}).click();
+  }
+ }finally{await page.request.delete('/api/tastings',{headers:{origin},data:{expressionId:id}});}
+});
 async function signIn(context:BrowserContext,other=false){const name='authjs.session-token',token=await encode({secret,salt:name,token:{sub:other?'google-other':'google-fixture',email:other?'other@example.test':'invited@example.test',name:other?'Morgan':'Alex'}});await context.addCookies([{name,value:token,url:'http://localhost:3192',httpOnly:true,sameSite:'Lax'}]);}
 async function dismissReveal(page:Page){const reveal=page.getByRole('main',{name:/Your (print starts here|taste just moved)\./});await expect(reveal).toBeVisible();await reveal.getByRole('button',{name:'Back to the whisky',exact:true}).click();}
 async function axe(page:Page){expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
