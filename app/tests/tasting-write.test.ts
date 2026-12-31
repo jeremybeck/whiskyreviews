@@ -81,3 +81,16 @@ test('chooser recents contain only the author bottles, aggregate prints and coun
  const recent=await recentTastingChoices(pool,'member-a');assert.ok(recent.ok);if(recent.ok){assert.equal(recent.value.length,1);assert.equal(recent.value[0].name,'Synthetic Oak');assert.equal(recent.value[0].phases.nose.total,12);assert.ok(!JSON.stringify(recent.value).includes('Synthetic note'));}
  assert.deepEqual(await recentTastingChoices(pool,'member-b'),{ok:true,value:[]});
 }));
+
+
+test('Reveal snapshots commit with own tasting, deduplicate families, replace edited picks and exclude another member',real,async()=>database(async pool=>{
+ const other=await saveTasting(pool,'member-b',{...input(),picks:{nose:['peaty'],palate:['peaty'],finish:['peaty']}});assert.ok(other.ok);
+ const first=await saveTasting(pool,'member-a',{...input(),picks:{nose:['peaty','peaty.smoky_burnt.smoke'],palate:[],finish:[]}});assert.ok(first.ok);if(!first.ok)return;
+ assert.equal(first.value.reveal.before.total,0);assert.equal(first.value.reveal.after.total,1);assert.equal(first.value.reveal.after.counts.nose.peaty,1);assert.equal(first.value.reveal.after.counts.palate.peaty,0);
+ const edit=await saveTasting(pool,'member-a',{...input(),picks:blankPicks()});assert.ok(edit.ok);if(!edit.ok)return;
+ assert.deepEqual(edit.value.reveal.before,first.value.reveal.after);assert.equal(edit.value.reveal.after.total,1);assert.equal(edit.value.reveal.after.counts.nose.peaty,0);
+ const denied=await saveTasting(pool,'member-a',{...input(),picks:{...blankPicks(),nose:['made-up']}});assert.equal(denied.ok,false);
+ const again=await saveTasting(pool,'member-a',{...input(),picks:blankPicks()});assert.ok(again.ok);if(again.ok){assert.deepEqual(again.value.reveal.before,edit.value.reveal.after);assert.deepEqual(again.value.reveal.after,edit.value.reveal.after);}
+ // Aggregates contain only counts, never another member or words, even when the catalog has twelve Reddit tastings.
+ assert.ok(!JSON.stringify(first.value.reveal).includes('member-b'));assert.ok(!JSON.stringify(first.value.reveal).includes('Synthetic note'));
+}));

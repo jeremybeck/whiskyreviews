@@ -31,7 +31,7 @@ for(const width of [360,390])for(const theme of ['light','dark'] as const){
   const editor=page.getByRole('dialog',{name:'Write a tasting',exact:true}),save=editor.getByRole('button',{name:'Save tasting',exact:true});await expect(save).toBeDisabled();
   const pale=await save.evaluate(el=>getComputedStyle(el).backgroundColor);await editor.getByRole('radio',{name:'8',exact:true}).click();await expect(save).toBeEnabled();expect(pale).not.toBe(await save.evaluate(el=>getComputedStyle(el).backgroundColor));
   await editor.getByRole('button',{name:'Clear rating',exact:true}).click();await expect(save).toBeDisabled();expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
-  await editor.getByRole('radio',{name:'8',exact:true}).click();await save.click();await page.getByRole('button',{name:'Edit your tasting',exact:true}).click();
+  await editor.getByRole('radio',{name:'8',exact:true}).click();await save.click();await page.getByRole('button',{name:'Back to the whisky',exact:true}).click();await page.getByRole('button',{name:'Edit your tasting',exact:true}).click();
   const edit=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await edit.getByRole('button',{name:'Delete this tasting',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:/^Delete your tasting of/}),keep=dialog.getByRole('button',{name:'Keep it',exact:true}),del=dialog.getByRole('button',{name:'Delete',exact:true});
   await expect(keep).toBeFocused();const a=await del.boundingBox(),b=await keep.boundingBox(),row=await dialog.locator(':scope > div').boundingBox();expect(a!.y+a!.height).toBeLessThanOrEqual(b!.y);expect(Math.abs(a!.width-row!.width)).toBeLessThan(1);

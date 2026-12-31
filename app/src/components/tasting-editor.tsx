@@ -1,10 +1,11 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import type {TastingReveal} from '../lib/member-print';
 import {TastingSheet} from './tasting-sheet';
 import {encodeTastingDraft,restoreTastingDraft,tastingDraftKey} from '../lib/tasting-draft';
 import {TastingPicker} from './tasting-picker';
 import {draftFromContext,TASTING_COPY,type TastingInput,type TastingContext,type TastingErrorCode} from '../lib/tasting-contract';
-export function TastingEditor({context,onClose,onSaved}:{context:TastingContext;onClose:()=>void;onSaved:(id:string,deleted:boolean)=>void}){
+export function TastingEditor({context,onClose,onSaved}:{context:TastingContext;onClose:()=>void;onSaved:(id:string,deleted:boolean,reveal?:TastingReveal)=>void}){
  const [draft,setDraft]=useState<TastingInput>(()=>draftFromContext(context));
  const [loaded,setLoaded]=useState(false),[stored,setStored]=useState(false),[restored,setRestored]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<TastingErrorCode|null>(null),[confirm,setConfirm]=useState(false);
  const pending=useRef(false),confirmRef=useRef<HTMLDialogElement>(null),keepRef=useRef<HTMLButtonElement>(null);
@@ -17,7 +18,7 @@ export function TastingEditor({context,onClose,onSaved}:{context:TastingContext;
   if(pending.current)return;pending.current=true;setBusy(true);setError(null);const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
   try{const response=await fetch('/api/tastings',{method:deleted?'DELETE':'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(deleted?{expressionId:context.expressionId}:draft)});const result=await response.json();
    if(!response.ok||!result.ok){if(!deleted)persist(draft,'failed-save');setError(result.error??'UNAVAILABLE');return;}
-   try{localStorage.removeItem(draftKey);}catch{}onSaved(context.expressionId,deleted);
+   try{localStorage.removeItem(draftKey);}catch{}onSaved(context.expressionId,deleted,deleted?undefined:result.value.reveal);
   }catch{if(!deleted)persist(draft,'failed-save');setError('UNAVAILABLE');}finally{clearTimeout(timeout);pending.current=false;setBusy(false);}
  };
  const whole=Math.floor(draft.rating),half=draft.rating%1!==0;

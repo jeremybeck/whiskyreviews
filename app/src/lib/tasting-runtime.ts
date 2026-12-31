@@ -1,6 +1,6 @@
 import {pagePool} from './whisky-runtime.ts';
 import {readTastingContext,saveTasting,deleteTasting} from './tasting-store.ts';
-import type {TastingResult,TastingContext,OwnTasting} from './tasting-contract.ts';
+import type {TastingResult,TastingContext,SavedTasting} from './tasting-contract.ts';
 export const tastingFixtures=()=>process.env.DRAMMERLY_E2E==='1'&&process.env.NODE_ENV!=='production';
 export async function tastingMember(email:string):Promise<string|null>{
  if(tastingFixtures())return email==='invited@example.test'?'google-fixture':email==='other@example.test'?'google-other':null;
@@ -10,7 +10,7 @@ export async function getTastingContext(member:string,id:string):Promise<Tasting
  if(tastingFixtures()){const {fixtureTastingContext}=await import('../../tests/support/fixture-tasting.ts');return fixtureTastingContext(member,id);}
  return readTastingContext(pagePool(),member,id);
 }
-export async function putTasting(member:string,input:unknown):Promise<TastingResult<OwnTasting>>{
+export async function putTasting(member:string,input:unknown):Promise<TastingResult<SavedTasting>>{
  if(tastingFixtures()){const {fixtureSaveTasting}=await import('../../tests/support/fixture-tasting.ts');return fixtureSaveTasting(member,input);}
  return saveTasting(pagePool(),member,input);
 }
