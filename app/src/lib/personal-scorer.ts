@@ -12,12 +12,20 @@ export function seedBottle(seeds:SimilarityBottle[]):SimilarityBottle{
  return {id:'personal-preview',name:'your starting-picks preview',meta:[],tastingCount:seeds.reduce((n,b)=>n+b.tastingCount,0),phases:phaseRecord(p=>({total:seeds.reduce((n,b)=>n+b.phases[p].total,0),families:Object.fromEntries(FAMILIES.map(f=>[f,seeds.reduce((n,b)=>n+b.phases[p].families[f],0)])) as Record<Family,number>,notes:[]}))};
 }
 export function personalSource(input:PersonalInput,index:SimilarityIndex):SimilarityBottle{
- const seeds=canonical(input.picks,input.redirects).sort(compare).flatMap(id=>index.bottles.find(b=>b.id===id)??[]),families=conceptFamilies(input.concepts);
- const own=input.tastings.filter(t=>Number.isFinite(t.rating)&&t.rating>=1&&t.rating<=10),weight=own.reduce((n,t)=>n+t.rating,0);
+ const catalog=new Map(index.bottles.map(b=>[b.id,b])),seeds=canonical(input.picks,input.redirects).sort(compare).flatMap(id=>catalog.get(id)??[]),families=conceptFamilies(input.concepts);
+ // Stable addition order matters now that catalog mention rates can be fractional.
+ const key=(t:PersonalTasting)=>JSON.stringify(PHASES.map(p=>[...t.picks[p]].sort(compare)));
+ const own=input.tastings.filter(t=>Number.isFinite(t.rating)&&t.rating>=1&&t.rating<=10).sort((a,b)=>compare(a.expressionId,b.expressionId)||a.rating-b.rating||compare(key(a),key(b))),weight=own.reduce((n,t)=>n+t.rating,0);
  const phases=phaseRecord(p=>{
   const observed=seeds.filter(b=>b.phases[p].total>0),seedWeight=observed.length?Math.max(0,3-own.length):0,total=own.length+seedWeight;
-  const counts=Object.fromEntries(FAMILIES.map(f=>{
-   const ownRate=weight?own.reduce((n,t)=>n+(new Set(t.picks[p].map(id=>families.get(id))).has(f)?t.rating:0),0)/weight:0;
+  const votes=own.map(t=>{
+   const selected=new Set(t.picks[p].map(id=>families.get(id))),id=resolveSimilarityId(t.expressionId,input.redirects),b=id?catalog.get(id)?.phases[p]:undefined;
+   // Any own pick wins, even if its family cannot be mapped. Missing/thin/low-
+   // rated phases add zero, preserving the existing denominator and seed weight.
+   return FAMILIES.map(f=>t.picks[p].length?Number(selected.has(f)):t.rating>=6&&b&&b.total>=5?b.families[f]/b.total:0);
+  });
+  const counts=Object.fromEntries(FAMILIES.map((f,i)=>{
+   const ownRate=weight?own.reduce((n,t,j)=>n+votes[j][i]*t.rating,0)/weight:0;
    const seedRate=observed.length?observed.reduce((n,b)=>n+b.phases[p].families[f]/b.phases[p].total,0)/observed.length:0;
    return [f,Math.min(total,Math.max(0,ownRate*own.length+seedRate*seedWeight))];
   }));return {total,families:counts as Record<Family,number>,notes:[]};
