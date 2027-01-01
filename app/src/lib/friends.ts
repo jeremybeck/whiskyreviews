@@ -6,7 +6,7 @@ export const FRIEND_PAGE_SIZE=10;
 export const phaseMap=<T,>(make:(p:Phase)=>T):Record<Phase,T>=>({nose:make('nose'),palate:make('palate'),finish:make('finish')});
 export const safeFriendName=(value:unknown)=>googleDisplayName(value);
 export function friendInitials(name:string){const words=name.trim().split(/\s+/u);return [words[0],...(words.length>1?[words.at(-1)!]:[])].map(w=>Array.from(w)[0]??'').join('').toUpperCase();}
-export const sharedWords=(text:unknown)=>typeof text==='string'?text.slice(0,1000).replace(/[^\s<>]+@[^\s<>]+\.[^\s<>]+/gu,'[email hidden]'):'';
+export const sharedWords=(text:unknown)=>typeof text==='string'?text.slice(0,1000).replace(/[^\s<>@]+@[^\s<>@]+\.[^\s<>]+/gu,'[email hidden]'):'';
 export function ratingTenths(sumHalfPoints:number,total:number):number{
  if(!total)return 0;return Number((BigInt(10)*BigInt(sumHalfPoints)+BigInt(total))/(BigInt(2)*BigInt(total)));
 }
@@ -20,7 +20,7 @@ export function friendPhases(rows:Pick<FriendTasting,'picks'>[],concepts:Concept
  return phaseMap(p=>{
   const counts=new Map<string,{count:number;directCount:number}>();
   for(const row of rows){const direct=new Set(row.picks[p]),rolled=new Set(row.picks[p].flatMap(id=>ancestors.get(id)??[]));for(const id of rolled){const old=counts.get(id)??{count:0,directCount:0};counts.set(id,{count:old.count+1,directCount:old.directCount+Number(direct.has(id))});}}
-  return phaseFromCounts(rows.length,concepts,[...counts].map(([id,c])=>({id,n:c.count,direct:c.directCount})));
+  return phaseFromCounts(rows.filter(row=>row.picks[p].length>0).length,concepts,[...counts].map(([id,c])=>({id,n:c.count,direct:c.directCount})));
  });
 }
 export function phaseFromCounts(total:number,concepts:Concept[],counts:{id:string;n:number;direct:number}[]):PhaseData{

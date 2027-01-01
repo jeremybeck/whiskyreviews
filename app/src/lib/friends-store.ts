@@ -21,7 +21,10 @@ export async function readFriends(pool:Pool,member:string,id:string,after=''){
   if(!(await c.query('SELECT 1 FROM catalog_expression WHERE expression_id=$1',[resolved])).rowCount)fail('EXPRESSION_NOT_FOUND');
   const meta=(await c.query('SELECT catalog_schema_version,ontology FROM catalog_meta WHERE singleton=true')).rows[0];if(meta?.catalog_schema_version!==CATALOG_SCHEMA_VERSION)fail('UNAVAILABLE');
   const concepts=meta.ontology.concepts as Concept[],params=[resolved,member];
-  const totals=(await c.query(visible+'SELECT count(*)::int AS total,COALESCE(sum(rating*2),0)::bigint AS half FROM latest',params)).rows[0];
+  const totals=(await c.query(visible+`SELECT count(*)::int AS total,COALESCE(sum(rating*2),0)::bigint AS half,
+   count(*) FILTER(WHERE EXISTS(SELECT 1 FROM tasting_pick p WHERE p.tasting_id=latest.id AND p.phase='nose'))::int AS nose,
+   count(*) FILTER(WHERE EXISTS(SELECT 1 FROM tasting_pick p WHERE p.tasting_id=latest.id AND p.phase='palate'))::int AS palate,
+   count(*) FILTER(WHERE EXISTS(SELECT 1 FROM tasting_pick p WHERE p.tasting_id=latest.id AND p.phase='finish'))::int AS finish FROM latest`,params)).rows[0];
   const total=Number(totals.total),half=Number(totals.half);
   const counts=(await c.query(visible+`SELECT p.phase,v.ancestor AS id,count(DISTINCT l.id)::int AS n,count(DISTINCT l.id) FILTER(WHERE p.concept_id=v.ancestor)::int AS direct
    FROM latest l JOIN tasting_pick p ON p.tasting_id=l.id JOIN jsonb_to_recordset($3::jsonb) v(id text,ancestor text) ON v.id=p.concept_id GROUP BY p.phase,v.ancestor`,[...params,JSON.stringify(conceptClosure(concepts))])).rows;
@@ -36,7 +39,7 @@ export async function readFriends(pool:Pool,member:string,id:string,after=''){
    rows.push({id:row.id,name,initials:friendInitials(name),rating:Number(row.rating),picks,words:phaseMap(p=>sharedWords(words[p])),createdAt:row.created_at.toISOString()});
   }
   const last=source.slice(0,FRIEND_PAGE_SIZE).at(-1);
-  const value:FriendsData={total,ratingTenths:ratingTenths(half,total),rows,phases:phaseMap(p=>phaseFromCounts(total,concepts,counts.filter(r=>r.phase===p))),pagePhases:friendPhases(rows,concepts),labels:Object.fromEntries(concepts.map(c=>[c.concept_id,c.label])),next:source.length>FRIEND_PAGE_SIZE&&last?Buffer.from(JSON.stringify({time:last.cursor_time,id:last.id})).toString('base64url'):null};
+  const value:FriendsData={total,ratingTenths:ratingTenths(half,total),rows,phases:phaseMap(p=>phaseFromCounts(Number(totals[p]),concepts,counts.filter(r=>r.phase===p))),pagePhases:friendPhases(rows,concepts),labels:Object.fromEntries(concepts.map(c=>[c.concept_id,c.label])),next:source.length>FRIEND_PAGE_SIZE&&last?Buffer.from(JSON.stringify({time:last.cursor_time,id:last.id})).toString('base64url'):null};
   return value;
  });
 }
