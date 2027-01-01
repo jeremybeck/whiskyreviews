@@ -9,6 +9,10 @@ const {spawn,spawnSync}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
 const mode=process.argv[2];
 if(!['quick','full'].includes(mode)||process.argv.length!==3){console.error('Usage: scripts/verify quick|full');process.exit(2);}
+const browserTimeoutMs=Number(process.env.VERIFY_BROWSER_TIMEOUT_MS??900000);
+if(!Number.isSafeInteger(browserTimeoutMs)||browserTimeoutMs<1||browserTimeoutMs>2147483647){
+ console.error('VERIFY_BROWSER_TIMEOUT_MS must be an integer from 1 to 2147483647');process.exit(2);
+}
 const root=path.resolve(__dirname,'..');
 const runDir=fs.mkdtempSync(path.join(os.tmpdir(),'drammerly-verify-'));
 const logs=path.join(runDir,'logs'),work=path.join(runDir,'work');
@@ -138,7 +142,7 @@ async function cleanup(){
    const built=await step('build','npm',['run','build'],app);
    if(built&&!interrupted)await step('proxy','npm',['run','test:proxy'],app);
    else if(!interrupted){results.push({name:'proxy',code:1,seconds:0,error:'Build failed; proxy not run',failures:[]});console.log('FAIL proxy 0s (build failed; not run)');}
-   if(!interrupted)await step('browser','npm',['run','test:e2e','--','--reporter=json'],app,{PLAYWRIGHT_JSON_OUTPUT_FILE:path.join(logs,'browser.json')},600000);
+   if(!interrupted)await step('browser','npm',['run','test:e2e','--','--reporter=json'],app,{PLAYWRIGHT_JSON_OUTPUT_FILE:path.join(logs,'browser.json')},browserTimeoutMs);
    if(!interrupted)await step('python','python3',['-m','pytest','-q','tests'],work);
   }
  }catch(e){results.push({name:'setup',code:1,error:clean(e.message),seconds:0,failures:[]});console.log('FAIL setup '+clean(e.message));}

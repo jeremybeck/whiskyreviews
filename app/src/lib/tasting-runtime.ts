@@ -1,3 +1,5 @@
+import {getStore} from './store.ts';
+import {googleDisplayName} from './member-name.ts';
 import {pagePool} from './whisky-runtime.ts';
 import {readTastingContext,saveTasting,deleteTasting} from './tasting-store.ts';
 import type {TastingResult,TastingContext,SavedTasting} from './tasting-contract.ts';
@@ -7,8 +9,9 @@ export async function tastingMember(email:string):Promise<string|null>{
  return (await pagePool().query('SELECT google_id FROM app_user WHERE email=$1',[email])).rows[0]?.google_id??null;
 }
 export async function getTastingContext(member:string,id:string):Promise<TastingResult<TastingContext>>{
- if(tastingFixtures()){const {fixtureTastingContext}=await import('../../tests/support/fixture-tasting.ts');return fixtureTastingContext(member,id);}
- return readTastingContext(pagePool(),member,id);
+ const result=tastingFixtures()?await (await import('../../tests/support/fixture-tasting.ts')).fixtureTastingContext(member,id):await readTastingContext(pagePool(),member,id);
+ if(!result.ok)return result;
+ const actor=await (await getStore()).member(member);return {...result,value:{...result.value,displayName:googleDisplayName(actor?.displayName)}};
 }
 export async function putTasting(member:string,input:unknown):Promise<TastingResult<SavedTasting>>{
  if(tastingFixtures()){const {fixtureSaveTasting}=await import('../../tests/support/fixture-tasting.ts');return fixtureSaveTasting(member,input);}

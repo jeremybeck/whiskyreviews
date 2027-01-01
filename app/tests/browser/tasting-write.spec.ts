@@ -47,7 +47,7 @@ for(const [width,height] of [[360,740],[390,844],[412,844],[1280,900]])for(const
   await editor.getByLabel('Nose, in your words').fill('Synthetic nose words');
   await editor.getByRole('tab',{name:/Palate/}).click();await editor.getByLabel('Find a flavour').fill('Smoky');await editor.getByRole('button',{name:/^Smoky and burnt ·/}).click();await editor.getByLabel('Palate, in your words').fill('Synthetic palate words');
   await editor.getByRole('tab',{name:/Finish/}).click();await editor.getByLabel('Finish, in your words').fill('Synthetic finish words');
-  await expect(editor.getByText('Only you can see this tasting for now.')).toBeVisible();await axe(page);
+  await expect(editor.getByText('Friends can see your rating, flavours and words, as Alex.')).toBeVisible();await axe(page);
   await editor.getByRole('button',{name:'Save tasting',exact:true}).click();await expect(editor).toHaveCount(0);await dismissReveal(page);
   const edit=await headerLink(page,width,'8.5');
   await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('8.5 / 10');await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('Synthetic palate words');
