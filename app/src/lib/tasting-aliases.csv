@@ -1,0 +1,128 @@
+term,concept_ids,kind
+aniseed,spicy.dried_spice.anise,direct
+antiseptic,peaty.medicinal.iodine,direct
+apricot,fruity.dried.dried_apricot,direct
+ash,peaty.smoky_burnt.smoke,direct
+baking spice,spicy.dried_spice,direct
+band aid,peaty.medicinal.old_band_aid,direct
+bandage,peaty.medicinal.old_band_aid,direct
+biscuity,cereal.dry_grain.biscuit,direct
+bonfire,peaty.smoky_burnt.smoke,direct
+bready,cereal.yeasty.bread,direct
+briny,peaty.maritime.seaweed peaty.maritime.fish peaty.maritime.shellfish,ask
+bubblegum,fruity.estery,direct
+burnt,peaty.smoky_burnt,direct
+butterscotch,woody.sweet_cask.caramel,direct
+buttery,feinty.waxy_fatty.butter,direct
+cabbage,sulphury.cooked_vegetable,direct
+campfire,peaty.smoky_burnt.smoke,direct
+candle,feinty.waxy_fatty.candle_wax,direct
+candy,fruity.sweets,direct
+cask,woody,direct
+cedary,woody.oak_wood.cedar,direct
+charred,peaty.smoky_burnt,direct
+cherries,fruity.stone.cherry,direct
+chocolatey,cereal.roasted.chocolate,direct
+cider,fruity.pome.apple,direct
+cigar,feinty.tobacco_tea.tobacco,direct
+citrusy,fruity.citrus,direct
+clove,spicy.dried_spice.cloves,direct
+coastal,peaty.maritime,direct
+cocoa,cereal.roasted.chocolate,direct
+coconutty,woody.vanilla_coconut.coconut,direct
+cookie,cereal.dry_grain.biscuit,direct
+creamy,feinty.waxy_fatty.butter woody.vanilla_coconut.vanilla,ask
+currant,fruity.berries.blackcurrant,direct
+custard,woody.vanilla_coconut.vanilla,direct
+damp earth,peaty.earthy.earth,direct
+dates,fruity.dried,direct
+diesel,peaty.tar_industrial.kerosene,direct
+digestive,cereal.dry_grain.biscuit,direct
+espresso,cereal.roasted.coffee,direct
+figs,fruity.dried.dried_fig,direct
+flowers,floral.flowers,direct
+fruit,fruity,direct
+fruit sweets,fruity.sweets,direct
+fudge,woody.sweet_cask.caramel,direct
+gasoline,peaty.tar_industrial.kerosene,direct
+gingery,spicy.fresh_spice.ginger,direct
+grain,cereal.dry_grain,direct
+grainy,cereal.dry_grain,direct
+grass,floral.leafy_green.cut_grass,direct
+grassy,floral.herbal floral.leafy_green floral.leafy_green.cut_grass,ask
+green,floral.leafy_green,direct
+gunpowder,sulphury.struck_match,direct
+heathery,floral.flowers.heather,direct
+herbal,floral.herbal,direct
+herbs,floral.herbal,direct
+honeyed,woody.sweet_cask.honey,direct
+hospital,peaty.medicinal.old_band_aid,direct
+industrial,peaty.tar_industrial,direct
+jammy,fruity.berries fruity.sweets,ask
+kelp,peaty.maritime.seaweed,direct
+leafy,floral.leafy_green,direct
+lemony,fruity.citrus.lemon,direct
+licorice,cereal.roasted.liquorice,direct
+lime zest,fruity.citrus.lime,direct
+maple,woody.sweet_cask.caramel,direct
+marmalade,fruity.citrus.orange_peel,direct
+marzipan,woody.nutty.almond,direct
+matchstick,sulphury.struck_match,direct
+meaty,sulphury.meaty_savory,direct
+mineral,peaty.tar_industrial.flint,direct
+minerally,peaty.tar_industrial.flint,direct
+minty,floral.herbal.mint,direct
+mocha,cereal.roasted.coffee cereal.roasted.chocolate,ask
+mossy,peaty.earthy.tree_moss,direct
+nuts,woody.nutty,direct
+oaky,woody.oak_wood.oak,direct
+oats,cereal.wet_starchy,direct
+oily,feinty.waxy_fatty,direct
+orange,fruity.citrus.orange_peel,direct
+orchard,fruity.pome,direct
+oyster,peaty.maritime.shellfish,direct
+peaches,fruity.stone.peach,direct
+pear drops,fruity.estery,direct
+peat smoke,peaty.smoky_burnt.peat,direct
+pepper,spicy.peppery.black_pepper,direct
+perfumey,floral.perfumed,direct
+petrol,peaty.tar_industrial.kerosene,direct
+piney,woody.oak_wood.pine,direct
+pipe tobacco,feinty.tobacco_tea.tobacco,direct
+plaster,peaty.medicinal.old_band_aid,direct
+porridge,cereal.wet_starchy,direct
+port,spicy.wine_cask,direct
+raisin,fruity.dried,direct
+raisins,fruity.dried,direct
+raspberries,fruity.berries.raspberry,direct
+salt air,peaty.maritime,direct
+salty,peaty.maritime.seaweed peaty.maritime.shellfish,ask
+savoury,sulphury.meaty_savory,direct
+sawdust,woody.oak_wood,direct
+sea salt,peaty.maritime.seaweed,direct
+seaside,peaty.maritime,direct
+sherried,spicy.wine_cask.sherry,direct
+smokey,peaty.smoky_burnt.smoke peaty.smoky_burnt.peat peaty.smoky_burnt.bacon,ask
+smoky,peaty.smoky_burnt.smoke peaty.smoky_burnt.peat peaty.smoky_burnt.bacon,ask
+spice,spicy,direct
+sugary,woody.sweet_cask.caramel,direct
+sulfur,sulphury,direct
+sulphur,sulphury,direct
+sultana,fruity.dried,direct
+sweet,woody.sweet_cask.honey woody.sweet_cask.caramel woody.vanilla_coconut.vanilla,ask
+syrup,woody.sweet_cask.caramel woody.sweet_cask.honey,ask
+tangy,fruity.citrus,direct
+tarry,peaty.tar_industrial.tar,direct
+tcp,peaty.medicinal.iodine,direct
+tea,feinty.tobacco_tea.black_tea,direct
+toasty,cereal.roasted.toast,direct
+toffee,woody.sweet_cask.caramel,direct
+treacle,woody.sweet_cask.caramel,direct
+tropical,fruity.tropical,direct
+warming,spicy.peppery,direct
+waxy,feinty.waxy_fatty,direct
+wet stone,peaty.tar_industrial.flint,direct
+wine,spicy.wine_cask,direct
+wood,woody,direct
+wort,cereal.wet_starchy,direct
+zesty,fruity.citrus.orange_peel fruity.citrus.lemon,ask
