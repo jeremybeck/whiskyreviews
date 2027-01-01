@@ -1,5 +1,5 @@
 "use client";
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { PHASES, type Phase, type Family, dominantFamily, type WhiskyData } from "../lib/whisky-data";
 import { catalogFrom } from "../lib/catalog-navigation";
@@ -15,7 +15,7 @@ import {FriendTastings,FriendRating} from './friend-tastings';
 import { TastingRows } from "./tasting-rows";
 import { allTastingsUrl } from "../lib/tastings-navigation";
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-export function WhiskyExperience({ data, friends=null,friendsUnavailable=false, own=null, ownLabels, ownUnavailable=false, paged = false, from="/", pageCursor="" }: { data: WhiskyData;friends?:FriendsData|null;friendsUnavailable?:boolean; own?:OwnTasting|null;ownLabels?:Record<string,string>;ownUnavailable?:boolean;paged?: boolean;from?:string;pageCursor?:string }) {
+export function WhiskyExperience({ data, comparison, friends=null,friendsUnavailable=false, own=null, ownLabels, ownUnavailable=false, paged = false, from="/", pageCursor="" }: { data: WhiskyData;comparison?:ReactNode;friends?:FriendsData|null;friendsUnavailable?:boolean; own?:OwnTasting|null;ownLabels?:Record<string,string>;ownUnavailable?:boolean;paged?: boolean;from?:string;pageCursor?:string }) {
   const bars=friends?{...data,phases:combinePhases(data.phases,friends.phases)}:data;
   const twist=friends?plotTwist(data.phases,friends.pagePhases):null;
   const openTasting=useTastingActions();
@@ -55,6 +55,7 @@ export function WhiskyExperience({ data, friends=null,friendsUnavailable=false, 
       <div className="whisky-detail">
         {friends?.total? <p className="subtle">The print shows Reddit tastings. Bars include friends’ tastings.</p>:null}
         {PHASES.some(p=>bars.phases[p].total>0) && <FamilyBreakdown data={bars} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />}
+        {comparison}
         {twist&&<aside className="friend-plot" role="note" aria-label="Where friends disagree with Reddit"><p className="eyebrow">Plot twist</p><p>{twist.friendN} of {twist.friendTotal} friends found {twist.label.toLowerCase()} on the {twist.phase}. Reddit: {twist.redditN} of {twist.redditTotal}.</p><p className="subtle">Two sources, two readings. From the friends’ tastings shown below.</p></aside>}
         <OwnTastingView own={own} labels={ownLabels??data.labels}/>
         {(data.reviews.length>0||paged||!!friends?.total)&&<section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><div className="tastings-section-heading"><h2 id="tastings-title">At the table</h2><Link className="original-link" href={allTastingsUrl(data.id,{source:"all",after:"",from:origin,backAfter:pageCursor})}>All tastings →</Link></div>{(data.reviews.length>0||paged)&&<><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
