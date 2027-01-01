@@ -10,17 +10,21 @@ import {ShelfControls} from './shelf-controls';
 import {useTastingActions} from './tasting-provider';
 import {OwnTastingView} from './own-tasting';
 import type {OwnTasting} from '../lib/tasting-contract';
+import {combinePhases,plotTwist,type FriendsData} from '../lib/friends';
+import {FriendTastings,FriendRating} from './friend-tastings';
 import { TastingRows } from "./tasting-rows";
 import { allTastingsUrl } from "../lib/tastings-navigation";
 const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-export function WhiskyExperience({ data, own=null, ownLabels, ownUnavailable=false, paged = false, from="/", pageCursor="" }: { data: WhiskyData; own?:OwnTasting|null;ownLabels?:Record<string,string>;ownUnavailable?:boolean;paged?: boolean;from?:string;pageCursor?:string }) {
+export function WhiskyExperience({ data, friends=null,friendsUnavailable=false, own=null, ownLabels, ownUnavailable=false, paged = false, from="/", pageCursor="" }: { data: WhiskyData;friends?:FriendsData|null;friendsUnavailable?:boolean; own?:OwnTasting|null;ownLabels?:Record<string,string>;ownUnavailable?:boolean;paged?: boolean;from?:string;pageCursor?:string }) {
+  const bars=friends?{...data,phases:combinePhases(data.phases,friends.phases)}:data;
+  const twist=friends?plotTwist(data.phases,friends.pagePhases):null;
   const openTasting=useTastingActions();
   const [phase,setPhase]=useState<Phase>("nose");
   const [open,setOpen]=useState<Family|null>(null);
   const [selection,setSelection]=useState<PrintSelection|null>(null);
   const select=(family:Family,nextPhase:Phase)=>{
     setPhase(nextPhase);setSelection({family,phase:nextPhase});
-    const mentioned=data.phases[nextPhase].families[family]>0;setOpen(mentioned ? family : null);
+    const mentioned=bars.phases[nextPhase].families[family]>0;setOpen(mentioned ? family : null);
     if(mentioned)requestAnimationFrame(()=>{const button=document.getElementById(familyButtonId(nextPhase,family));button?.scrollIntoView({behavior:"auto",block:"start"});button?.focus({preventScroll:true});});
   };
   const origin=catalogFrom(from);
@@ -43,15 +47,19 @@ export function WhiskyExperience({ data, own=null, ownLabels, ownUnavailable=fal
         <div className="pooled-rating" role="group" aria-label="Whisky rating">
           {data.pooledRating ? <><p className="pooled-rating-value">{ratingText(data.pooledRating.value)}<span> / 5</span></p><p className="subtle">based on {number(data.pooledRating.n)} {data.pooledRating.n===1?"rating":"ratings"}</p></> : <p className="subtle">No ratings yet</p>}
         </div>
+        {friends&&<FriendRating data={friends}/>}
         {data.tastingCount < 5 && <p className="early-read" role="status">Early read: {number(data.tastingCount)} {data.tastingCount===1 ? "tasting" : "tastings"}. A small evidence base.</p>}
         {ownUnavailable&&<p className="subtle">Your tasting is unavailable. Please try again.</p>}
         <ShelfControls id={data.id}/>
       </header>
       <div className="whisky-detail">
-        {PHASES.some(p=>data.phases[p].total>0) && <FamilyBreakdown data={data} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />}
+        {friends?.total? <p className="subtle">The print shows Reddit tastings. Bars include friends’ tastings.</p>:null}
+        {PHASES.some(p=>bars.phases[p].total>0) && <FamilyBreakdown data={bars} phase={phase} open={open} selection={selection} onPhaseChange={p=>{setPhase(p);setOpen(null);setSelection(null);}} onOpenChange={f=>{setOpen(f);setSelection(f ? {family:f,phase} : null);}} />}
+        {twist&&<aside className="friend-plot" role="note" aria-label="Where friends disagree with Reddit"><p className="eyebrow">Plot twist</p><p>{twist.friendN} of {twist.friendTotal} friends found {twist.label.toLowerCase()} on the {twist.phase}. Reddit: {twist.redditN} of {twist.redditTotal}.</p><p className="subtle">Two sources, two readings. From the friends’ tastings shown below.</p></aside>}
         <OwnTastingView own={own} labels={ownLabels??data.labels}/>
-        {(data.reviews.length>0 || paged) && <section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><div className="tastings-section-heading"><h2 id="tastings-title">At the table</h2><Link className="original-link" href={allTastingsUrl(data.id,{source:"all",after:"",from:origin,backAfter:pageCursor})}>All tastings →</Link></div><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
+        {<section className="whisky-section" id="tastings" aria-labelledby="tastings-title"><div className="tastings-section-heading"><h2 id="tastings-title">At the table</h2><Link className="original-link" href={allTastingsUrl(data.id,{source:"all",after:"",from:origin,backAfter:pageCursor})}>All tastings →</Link></div><p className="subtle">Reddit archive · up to 10 tastings per page{paged ? " · continued" : ""}</p>
           {!data.reviews.length && <p>No tastings on this page.</p>}
+          {friendsUnavailable?<p role="alert">Friends’ tastings are unavailable. Please try again.</p>:friends?.rows.length?<><FriendTastings rows={friends.rows} labels={friends.labels}/>{friends.next&&<Link className="original-link" href={allTastingsUrl(data.id,{source:'friends',after:'',friendsAfter:friends.next,from:origin,backAfter:pageCursor})}>More friends’ tastings →</Link>}</>:<p className="subtle">No friends have tasted this yet.</p>}
           <TastingRows data={data}/>
           <nav className="tasting-pagination" aria-label="Tasting pages">{paged && <Link href={tastingHref()}>First tastings</Link>}{data.hasMore && <Link href={tastingHref(data.nextCursor!)}>More tastings →</Link>}</nav>
         </section>}

@@ -127,7 +127,7 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   for(const filter of ['', '?source=reddit']){
     const all=await(await fetch(base+'/whisky/fixture-expression-a/tastings'+filter,{headers:member})).text();
     assert.ok(all.includes('Every glass tells a story.') && all.includes('14 tastings · Reddit archive'));assert.equal((all.match(/class="tasting-row"/g)??[]).length,10);
-    const text=all.replace(/<!--.*?-->/g,'');assert.ok(text.includes('80 on 0–100') && text.includes('8 on 0–10')); assert.ok(!all.includes('Friends'));
+    const text=all.replace(/<!--.*?-->/g,'');assert.ok(text.includes('80 on 0–100') && text.includes('8 on 0–10')); assert.ok(all.includes('>Friends<'));
   }
   const allMore=await(await fetch(base+'/whisky/fixture-expression-a/tastings?source=reddit&after=fixture-review-009&backAfter=fixture-review-009&from=%2Fsearch%3Fq%3Doak',{headers:member})).text();
   assert.equal((allMore.match(/class="tasting-row"/g)??[]).length,4);assert.ok(allMore.includes('after=fixture-review-009&amp;from=%2Fsearch%3Fq%3Doak#tastings'));

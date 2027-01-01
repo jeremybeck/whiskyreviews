@@ -14,7 +14,7 @@ test('tasting navigation retains validated catalog and whisky page context',()=>
 });
 test('untrusted navigation cannot escape the app; malformed cursors reach reader bounds',()=>{
  for(const from of ['https://evil.invalid','//evil.invalid','/whisky/id','/\\evil.invalid'])assert.equal(tastingsView({from}).from,'/');
- assert.deepEqual(tastingsView({source:['reddit','all'],after:['a','b'],backAfter:'x'.repeat(257)}),{source:'all',after:'',backAfter:'',from:'/'});
+ assert.deepEqual(tastingsView({source:['reddit','all'],after:['a','b'],backAfter:'x'.repeat(257)}),{source:'all',after:'',backAfter:'',friendsAfter:'',from:'/'});
  assert.equal(tastingsView({after:'x'.repeat(257)}).after.length,257);
 });
 test('shared rows preserve original scales, source evidence, omission and safe links across bounded pages',async()=>{

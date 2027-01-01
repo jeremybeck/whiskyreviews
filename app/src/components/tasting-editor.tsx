@@ -38,7 +38,7 @@ export function TastingEditor({context,onClose,onSaved,fromWishlist=false}:{cont
     </fieldset>
     <TastingPicker value={draft} onChange={updateDraft} concepts={context.concepts} disabled={busy}/>
    </div>
-   <footer className="tasting-save"><p>{TASTING_COPY.privacy}</p><button className="action-button" type="submit" disabled={!loaded||busy||!draft.rating} aria-busy={busy}>{busy?'Saving tasting…':error?'Try again':context.own?'Save changes':'Save tasting'}</button>{context.own&&<button className="tasting-delete" type="button" disabled={busy} onClick={()=>setConfirm(true)}>Delete this tasting</button>}</footer>
+   <footer className="tasting-save"><p>{TASTING_COPY.privacy(context.displayName)}</p><button className="action-button" type="submit" disabled={!loaded||busy||!draft.rating} aria-busy={busy}>{busy?'Saving tasting…':error?'Try again':context.own?'Save changes':'Save tasting'}</button>{context.own&&<button className="tasting-delete" type="button" disabled={busy} onClick={()=>setConfirm(true)}>Delete this tasting</button>}</footer>
   </form>
   <dialog ref={confirmRef} className="tasting-delete-dialog" aria-labelledby="delete-tasting-title" aria-describedby="delete-tasting-description" onCancel={e=>{e.preventDefault();if(!busy)setConfirm(false);}}>
    <h2 id="delete-tasting-title">Delete your tasting of {context.name}?</h2><p id="delete-tasting-description">{TASTING_COPY.deletion}</p>{error&&<p role="alert">Couldn’t delete your tasting. Please try again.</p>}

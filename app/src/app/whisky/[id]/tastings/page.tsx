@@ -1,4 +1,6 @@
 import {redirect,notFound} from 'next/navigation';
+import {tastingMember} from '../../../../lib/tasting-runtime';
+import {getFriends} from '../../../../lib/friends-runtime';
 import {auth} from '../../../../auth';
 import {getWhisky} from '../../../../lib/whisky-runtime';
 import {tastingsView,allTastingsUrl,tastingsWhiskyUrl} from '../../../../lib/tastings-navigation';
@@ -11,5 +13,6 @@ export default async function TastingsPage({params,searchParams}:{params:Promise
  if(result.state==='not_found')notFound();
  if(result.state!=='ready')return <AllTastingsState kind={result.state} backLabel="← Whisky" backHref={tastingsWhiskyUrl(id,view)} retryHref={allTastingsUrl(id,view)}/>;
  if(result.whisky.id!==id)redirect(allTastingsUrl(result.whisky.id,view));
- return <AllTastings data={result.whisky} view={view}/>;
+ const member=session.user.email?await tastingMember(session.user.email):null,shared=member?await getFriends(member,result.whisky.id,view.friendsAfter??''):null;
+ return <AllTastings friends={shared?.ok?shared.value:null} friendsUnavailable={!shared?.ok} data={result.whisky} view={view}/>;
 }

@@ -211,8 +211,8 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .all-tastings-heading { display:flex;flex-direction:column;gap:8px; }
 .all-tastings-heading p,.all-tastings-heading h1 { margin:0; }
 .all-tastings-heading h1 { font-size:2.25rem;line-height:1.08;letter-spacing:-.025em; }
-.tasting-source { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--border); }
-.tasting-source a { min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--muted-foreground);border-bottom:2px solid transparent; }
+.tasting-source { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border); }
+.tasting-source a { min-width:0;padding:8px 4px;font-size:.875rem;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--muted-foreground);border-bottom:2px solid transparent; }
 .tasting-source a[aria-current="page"] { color:var(--foreground);border-bottom-color:var(--foreground);font-weight:600; }
 .all-tastings .tasting-row { padding:12px 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere; }
 .all-tastings .tasting-row header { width:100%; }
@@ -430,3 +430,13 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .reveal-actions > * { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; }
 .reveal-actions > .action-button { min-height: 48px; }
 .personal-row-count { display: block; margin-top: 4px; font-size: .75rem; color: var(--muted-foreground); }
+
+.friend-rating { margin: 0; color: var(--source-friend); font-size: .875rem; overflow-wrap: anywhere; }
+.friend-badge { color: var(--source-friend); }
+.friend-initials { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; margin-right: 8px; border: 1px solid var(--border); border-radius: 50%; font-size: .75rem; }
+.friend-tasting h4 { margin: 12px 0 4px; font-weight: 500; }
+.friend-tasting p { margin: 4px 0; }
+.friend-plot { padding: 16px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); overflow-wrap: anywhere; }
+.friend-plot p { margin: 0 0 8px; }
+.reddit-archive { border-top: 1px solid var(--border); padding: 16px 0; }
+.reddit-archive h2 { font: 500 1.25rem Georgia,serif; }

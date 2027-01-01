@@ -18,7 +18,7 @@ for(const width of [360,390,1280])for(const theme of ['light','dark'] as const){
    await expect(page.getByRole('heading',{name:'Every glass tells a story.'})).toBeVisible();await expect(page.getByText('14 tastings · Reddit archive',{exact:true})).toBeVisible();
    await expect(page.locator('.tasting-row')).toHaveCount(10);await expect(page.getByText('80 on 0–100',{exact:true})).toBeVisible();await expect(page.getByText('8 on 0–10',{exact:true})).toBeVisible();
    await expect(page.getByRole('link',{name:'All',exact:true})).toHaveAttribute('aria-current','page');
-   await expect(page.locator('time')).toHaveCount(0);await expect(page.getByText(/Friends|Write a tasting|samples/)).toHaveCount(0);await expect(page.locator('.bottom-bar')).toHaveCount(0);
+   await expect(page.locator('time')).toHaveCount(0);await expect(page.getByText(/Write a tasting|samples/)).toHaveCount(0);await expect(page.locator('.bottom-bar')).toHaveCount(0);
    const first=await page.locator('.tasting-row h3').allTextContents();await accessible(page);await page.screenshot({path:info.outputPath('normal.png'),fullPage:true});
    await page.getByRole('link',{name:'Reddit',exact:true}).click();await expect(page).toHaveURL(/source=reddit/);await expect(page.getByRole('link',{name:'Reddit',exact:true})).toHaveAttribute('aria-current','page');expect(await page.locator('.tasting-row h3').allTextContents()).toEqual(first);
    await page.getByRole('link',{name:'More tastings →',exact:true}).click();await expect(page.locator('.tasting-row')).toHaveCount(4);await expect(page).toHaveURL(/source=reddit.*after=fixture-review-009/);
