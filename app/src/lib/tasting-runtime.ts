@@ -3,7 +3,7 @@ import {readTastingContext,saveTasting,deleteTasting} from './tasting-store.ts';
 import type {TastingResult,TastingContext,SavedTasting} from './tasting-contract.ts';
 export const tastingFixtures=()=>process.env.DRAMMERLY_E2E==='1'&&process.env.NODE_ENV!=='production';
 export async function tastingMember(email:string):Promise<string|null>{
- if(tastingFixtures())return email==='invited@example.test'?'google-fixture':email==='other@example.test'?'google-other':null;
+ if(tastingFixtures()){const {fixtureMemberByEmail}=await import('../../tests/support/fixture-store.ts');return fixtureMemberByEmail(email)?.googleId??null;}
  return (await pagePool().query('SELECT google_id FROM app_user WHERE email=$1',[email])).rows[0]?.google_id??null;
 }
 export async function getTastingContext(member:string,id:string):Promise<TastingResult<TastingContext>>{

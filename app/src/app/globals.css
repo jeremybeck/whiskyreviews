@@ -398,3 +398,35 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 @media(min-width:1024px) { .me-shell { padding: 36px 24px; } }
 
 .me-shell:has([data-name-action-pinned=true]) { padding-bottom: 124px; }
+
+/* W8 first picks and private recommendations. */
+.staged-bar .staged-for-you { grid-column: 2; }
+.first-open-shell,.personal-shell { width: min(100%,640px); margin: auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 24px; }
+.first-open-shell p,.personal-shell p { margin: 0; }
+.first-open-shell header,.personal-shell header { display: flex; flex-direction: column; gap: 12px; }
+.first-open-print,.personal-print { display: flex; justify-content: center; }
+.first-open-print .print-frame { width: 296px; }
+.personal-print .print-frame { width: 240px; }
+.first-pick-lean,.preview-caption { text-align: center; }
+.first-pick-lean { font: 500 1.25rem Georgia,serif; }
+.first-open-shell input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; font: inherit; color: var(--foreground); border: 1px solid var(--input); border-radius: var(--radius); background: transparent; }
+.first-open-shell label { font-size: .875rem; }
+.first-name,.personal-cold { display: flex; flex-direction: column; gap: 12px; }
+.first-open-shell button:disabled { background: var(--muted); color: var(--muted-foreground); cursor: default; opacity: 1; }
+.first-pick-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.first-pick-grid button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 12px 6px; font: inherit; font-size: .875rem; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); }
+.first-pick-grid button[aria-pressed=true] { border: 2px solid var(--primary); background: var(--accent); }
+.first-pick-grid small { font-size: .75rem; color: var(--muted-foreground); }
+.first-open-shell .catalog-quiet-button,.personal-cold a { text-align: center; text-decoration: none; }
+.personal-group h2 { margin: 0 0 12px; font: 500 1.5rem Georgia,serif; }
+.personal-row { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 16px 0; border-top: 1px solid var(--border); text-decoration: none; }
+.personal-row > span:first-child { flex: 0 0 48px; }
+.personal-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.personal-row-name { display: block; font: 500 1.125rem Georgia,serif; }
+.personal-row-reason { display: block; margin-top: 4px; font-size: .875rem; line-height: 1.5; color: var(--muted-foreground); }
+.reveal-for-you { text-align: center; text-decoration: none; }
+
+.reveal-actions { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.reveal-actions > * { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; }
+.reveal-actions > .action-button { min-height: 48px; }
+.personal-row-count { display: block; margin-top: 4px; font-size: .75rem; color: var(--muted-foreground); }

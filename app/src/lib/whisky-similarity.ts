@@ -15,9 +15,10 @@ export function resolveSimilarityId(id: string, redirects: ReadonlyMap<string, s
   }
   return id;
 }
-function valid(bottle: SimilarityBottle): boolean {
-  return PHASES.every(p => Number.isSafeInteger(bottle.phases[p].total) && bottle.phases[p].total >= 0 &&
-    FAMILIES.every(f => Number.isSafeInteger(bottle.phases[p].families[f]) && bottle.phases[p].families[f] >= 0 && bottle.phases[p].families[f] <= bottle.phases[p].total));
+function valid(bottle: SimilarityBottle,weighted=false): boolean {
+  const number=(n:number)=>weighted?Number.isFinite(n)&&n<=Number.MAX_SAFE_INTEGER:Number.isSafeInteger(n);
+  return PHASES.every(p => number(bottle.phases[p].total) && bottle.phases[p].total >= 0 &&
+    FAMILIES.every(f => number(bottle.phases[p].families[f]) && bottle.phases[p].families[f] >= 0 && bottle.phases[p].families[f] <= bottle.phases[p].total));
 }
 export function buildSimilarityIndex(bottles: SimilarityBottle[], redirects: ReadonlyMap<string,string> = new Map()): SimilarityIndex {
   const canonical = bottles.filter(b => valid(b) && resolveSimilarityId(b.id, redirects) === b.id).sort((a,b) => compare(a.id,b.id));
@@ -33,15 +34,15 @@ export function smoothedRates(bottle: SimilarityBottle, index: SimilarityIndex):
 const reasonLabels: Record<Family,string> = {fruity:'fruit',floral:'floral notes',peaty:'peat smoke',cereal:'cereal notes',woody:'wood notes',feinty:'feinty notes',spicy:'spice',sulphury:'sulphury notes'};
 // Similarity = 1 - RMS distance between smoothed family mention rates, equally
 // weighted across the source's observed phases. It is a distance score, not a probability.
-export function similarWhiskies(source: SimilarityBottle, index: SimilarityIndex, redirects: ReadonlyMap<string,string> = new Map()): Recommendation[] {
-  const id = resolveSimilarityId(source.id,redirects);
-  if (!id || !valid(source)) return [];
+export function similarWhiskies(source: SimilarityBottle, index: SimilarityIndex, redirects: ReadonlyMap<string,string> = new Map(),options:{weightedSource?:boolean;limit?:number;idTies?:boolean;excludeSource?:boolean}={}): Recommendation[] {
+  const id = options.excludeSource===false?source.id:resolveSimilarityId(source.id,redirects);
+  if (!id || !valid(source,options.weightedSource)) return [];
   const active = PHASES.map((p,i) => source.phases[p].total > 0 ? i : -1).filter(i => i >= 0);
   if (!active.length) return [];
   const rates = smoothedRates(source,index);
   const results: Recommendation[] = [];
   for (const candidate of index.bottles) {
-    if (candidate.id === id || !PHASES.every(p => candidate.phases[p].total >= MIN_PHASE_TASTINGS)) continue;
+    if ((options.excludeSource!==false && candidate.id === id) || !PHASES.every(p => candidate.phases[p].total >= MIN_PHASE_TASTINGS)) continue;
     const other = smoothedRates(candidate,index);
     const shared = FAMILIES.map((family,j) => ({family,j,weight:active.reduce((sum,i) => {
       const p=PHASES[i];
@@ -52,5 +53,5 @@ export function similarWhiskies(source: SimilarityBottle, index: SimilarityIndex
     results.push({...candidate,similarity:1-Math.sqrt(distance),reason:`Heavy on ${shared.map(x=>reasonLabels[x.family]).join(' and ')}, like this one.`});
   }
   // Exact score ties use normalized name, then canonical ID, independent of input order/locale.
-  return results.sort((a,b)=>b.similarity-a.similarity || compare(a.name.normalize('NFKC').toLowerCase(),b.name.normalize('NFKC').toLowerCase()) || compare(a.id,b.id)).slice(0,5);
+  return results.sort((a,b)=>b.similarity-a.similarity || (options.idTies?0:compare(a.name.normalize('NFKC').toLowerCase(),b.name.normalize('NFKC').toLowerCase())) || compare(a.id,b.id)).slice(0,options.limit??5);
 }

@@ -3,6 +3,7 @@ import {shelfCursor,SHELF_PAGE_SIZE,validateShelfWrite,type ShelfFlags,type Shel
 import type {TastingResult} from '../../src/lib/tasting-contract.ts';
 const shared=globalThis as typeof globalThis & {__shelfFixtures?:Map<string,{member:string;id:string;list:string;time:string}>};
 const records=()=>shared.__shelfFixtures??=new Map();const key=(member:string,id:string,list:string)=>JSON.stringify([member,id,list]);
+export const fixtureShelfIds=(member:string)=>[...records().values()].filter(r=>r.member===member).map(r=>r.id);
 export function fixtureRemoveWishlist(member:string,id:string){records().delete(key(member,id,'wishlist'));}
 export async function fixtureShelfFlags(member:string,id:string):Promise<TastingResult<ShelfFlags>>{
  const c=await fixtureTastingContext(member,id);if(!c.ok)return c;id=c.value.expressionId;
