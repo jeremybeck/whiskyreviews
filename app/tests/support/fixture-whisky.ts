@@ -1,3 +1,4 @@
+import {excerptCases} from './reddit-excerpt-cases.ts';
 import {catalogWhisky} from './fixture-catalog.ts';
 import {buildSimilarityIndex,similarWhiskies} from '../../src/lib/whisky-similarity.ts';
 import { syntheticCatalog } from "./catalog-fixture.ts";
@@ -9,10 +10,11 @@ export async function fixtureWhisky(id: string, cursor: string): Promise<WhiskyR
   }
   if (id === "fixture-not-loaded") return { state:"not_loaded" };
   if (id === "fixture-error") return { state:"error" };
-  if (!["fixture-expression-a","fixture-one-related","fixture-empty","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero","fixture-one-rating","fixture-unknown-release"].includes(id)) return { state:"not_found" };
+  if (!["fixture-expression-a","fixture-excerpts","fixture-one-related","fixture-empty","fixture-old-a","fixture-early","fixture-no-ratings","fixture-loading","fixture-ranking","fixture-zero","fixture-one-rating","fixture-unknown-release"].includes(id)) return { state:"not_found" };
   if (id === "fixture-loading") await new Promise((resolve)=>setTimeout(resolve,4000));
   const source=await syntheticCatalog(id==="fixture-empty" ? 0 : id==="fixture-early" ? 3 : 14,id!=="fixture-no-ratings" && id!=="fixture-early");
   const b=JSON.parse(source.bundleText),ontology=JSON.parse(source.ontologyText);
+  if(id==="fixture-excerpts")b.reviews.forEach((r:{quote_excerpt:string},i:number)=>{r.quote_excerpt=Object.values(excerptCases)[i%Object.keys(excerptCases).length];});
   if(id==="fixture-one-rating"){
     b.ratings=b.ratings.filter((r:{scale_max:number})=>r.scale_max===10);
     for(const review of b.reviews)if(review.rating?.scale_max!==10)review.rating=null;
