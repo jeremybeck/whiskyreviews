@@ -13,6 +13,7 @@
     "db:migrate": "node scripts/migrate.ts",
     "allowlist": "node scripts/allowlist.ts",
     "test": "tsx --test tests/auth.test.ts tests/catalog.test.ts tests/whisky.test.ts tests/flavour-evidence.test.ts tests/fingerprint-guide.test.ts tests/pooled-rating.test.ts tests/catalog-reader.test.ts tests/tastings.test.ts tests/whisky-similarity.test.ts tests/tasting-write.test.ts tests/tasting-draft.test.ts tests/member-print.test.ts tests/shelf.test.ts tests/me.test.ts tests/personal.test.ts tests/friends.test.ts tests/bottle-comparison.test.ts tests/tasting-match.test.ts tests/tasting-aliases.test.ts",
+    "test": "tsx --test tests/auth.test.ts tests/catalog.test.ts tests/whisky.test.ts tests/flavour-evidence.test.ts tests/fingerprint-guide.test.ts tests/pooled-rating.test.ts tests/catalog-reader.test.ts tests/tastings.test.ts tests/whisky-similarity.test.ts tests/tasting-write.test.ts tests/tasting-draft.test.ts tests/member-print.test.ts tests/shelf.test.ts tests/me.test.ts tests/personal.test.ts tests/friends.test.ts tests/bottle-comparison.test.ts tests/reddit-excerpt.test.ts",
     "test:e2e": "playwright test",
     "test:catalog-real": "tsx --test tests/catalog-real.test.ts",
     "test:page-real": "tsx --test tests/whisky-real.test.ts",

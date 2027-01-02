@@ -59,7 +59,8 @@ summary { min-height:44px; padding-block:12px; cursor:pointer; font-size:.8rem; 
 .tasting-row header p { margin:0; }
 .source-badge { display:inline-block; color:var(--source-reddit); border:1px solid var(--border); padding:3px 6px; border-radius:var(--radius); font-size:.7rem; margin-top:10px; }
 .tasting-picks { list-style:none; padding:0; color:var(--muted-foreground); font-size:.8rem; line-height:1.7; }
-.tasting-row blockquote { margin:12px 0; line-height:1.65; }
+.tasting-row blockquote { margin:12px 0; line-height:1.65; color:var(--muted-foreground); }
+.tasting-row [data-excerpt-label] { font-weight:500; }
 .original-link,.tasting-pagination a { display:inline-flex; align-items:center; min-height:44px; color:var(--primary); font-size:.875rem; text-underline-offset:4px; }
 .tasting-pagination { display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px; }
 .loading-print { width:200px; height:200px; border-radius:50%; border:24px solid var(--muted); margin:20px auto; }
