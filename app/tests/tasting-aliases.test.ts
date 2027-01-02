@@ -45,3 +45,5 @@ test('real ontology: all CSV ids/terms are valid and all19 native ambiguities as
  const table=aliasReview(rows,data.concepts);assert.equal(table.split('\n').filter(s=>s.startsWith('| ')&&!s.startsWith('| Word')).length,127);
  if(process.env.ALIAS_REVIEW_OUTPUT)await writeFile(process.env.ALIAS_REVIEW_OUTPUT,table);
 });
+
+test('review introduction explains family chips',()=>{assert.ok(aliasReview([],concepts).includes('A family word such as "peaty", "fruity" or "woody" selects the family chip itself (for example Peaty), not a single flavour under it.'));});

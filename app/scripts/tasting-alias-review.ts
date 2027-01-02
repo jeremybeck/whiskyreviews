@@ -6,7 +6,7 @@ const escape=(s:string)=>s.replaceAll('|','\\|').replace(/[\r\n]/gu,' ');
 export function aliasReview(rows:AliasRow[],concepts:LexiconConcept[]){
  buildLexicon(concepts,rows);const known=new Map(concepts.map(c=>[c.concept_id,c])),groups=new Map<string,AliasRow[]>();
  for(const row of rows){const group=[...new Set(row.conceptIds.map(id=>known.get(id)!.family??'Unknown'))].sort(byteOrder).map(f=>f[0].toUpperCase()+f.slice(1)).join(' / ');groups.set(group,[...groups.get(group)??[],row]);}
- const lines=['# Tasting alias review','',`Total rows: ${rows.length} (direct ${rows.filter(r=>r.kind==='direct').length}, ask ${rows.filter(r=>r.kind==='ask').length})`,'','Mark Your call: keep, drop, or another flavour. Ontology labels/aliases/source terms are supplied automatically.'];
+ const lines=['# Tasting alias review','',`Total rows: ${rows.length} (direct ${rows.filter(r=>r.kind==='direct').length}, ask ${rows.filter(r=>r.kind==='ask').length})`,'','Mark Your call: keep, drop, or another flavour. Ontology labels/aliases/source terms are supplied automatically.','', 'A family word such as "peaty", "fruity" or "woody" selects the family chip itself (for example Peaty), not a single flavour under it.'];
  for(const [group,entries] of [...groups].sort(([a],[b])=>byteOrder(a,b))){lines.push('',`## ${group}`,'','| Word | Becomes | picks/asks | Your call |','|---|---|---|---|');for(const row of [...entries].sort((a,b)=>byteOrder(a.term,b.term)))lines.push(`| ${escape(row.term)} | ${row.conceptIds.map(id=>escape(known.get(id)!.label)).join(' / ')} | ${row.kind==='direct'?'picks':'asks'} | |`);}
  return lines.join('\n')+'\n';
 }
