@@ -7,7 +7,7 @@ import {syntheticCatalog} from './support/catalog-fixture.ts';
 import {readTastingContext,saveTasting,deleteTasting,recentTastingChoices} from '../src/lib/tasting-store.ts';
 import {validateTasting,draftFromContext,blankPicks,blankWords,type TastingInput,type TastingContext} from '../src/lib/tasting-contract.ts';
 import {checkTastingOrigin,tastingBody,tastingRateLimiter,HttpFault} from '../src/lib/tasting-http.ts';
-const input=():TastingInput=>({expressionId:'fixture-old-a',releaseId:'fixture-release-a',rating:8.5,picks:{...blankPicks(),nose:['peaty.smoky_burnt.smoke']},words:{...blankWords(),nose:'Synthetic note'},ontologyVersion:'whiskey-tasting-v1'});
+const input=():TastingInput=>({expressionId:'fixture-old-a',releaseId:'fixture-release-a',rating:8.5,picks:{...blankPicks(),nose:['peaty.smoky_burnt.smoke']},notes:'',words:{...blankWords(),nose:'Synthetic note'},ontologyVersion:'whiskey-tasting-v1'});
 test('strict payload: rating half points, limits, known shape and no forged member/id fields',()=>{
  assert.equal(validateTasting(input()).ok,true);
  for(const rating of [0,10.5,3.25,NaN,'8.5'])assert.deepEqual(validateTasting({...input(),rating}),{ok:false,error:'INVALID_RATING'});
@@ -37,7 +37,7 @@ test('migration runs twice without touching saved rows; registry covers both cat
  const c=await pool.connect();try{await assertUserReferenceRegistry(c);await assert.rejects(assertUserReferenceRegistry(c,[]),/USER_REFERENCE_REGISTRY_INCOMPLETE/);}finally{c.release();}
  await assert.rejects(importCatalog(pool,await syntheticCatalog(),{userReferences:[]}),/USER_REFERENCE_REGISTRY_INCOMPLETE/);
  assert.equal((await importCatalog(pool,await syntheticCatalog())).result,'unchanged');
- await assert.rejects(pool.query("INSERT INTO tasting VALUES('bad','b','e',NULL,3.25,'{}',now(),now())"));
+ await assert.rejects(pool.query("INSERT INTO tasting(id,member_google_id,expression_id,release_id,rating,note,created_at,updated_at) VALUES('bad','b','e',NULL,3.25,'{}',now(),now())"));
 }));
 test('canonical upsert preserves identity, distinct phases/words/release; concurrent duplicate is an edit',real,async()=>database(async pool=>{
  const [a,b]=await Promise.all([saveTasting(pool,'member-a',input()),saveTasting(pool,'member-a',{...input(),expressionId:'fixture-expression-a',rating:9})]);

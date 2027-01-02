@@ -5,7 +5,7 @@ const secret='offline-fixture-only-never-a-real-secret-123456789';
 test('header Edit remains on screen and clickable with large text at 360',async({page,context})=>{
  await signIn(context);await page.setViewportSize({width:360,height:740});const id='fixture-catalog-044',origin='http://localhost:3192';
  const c=(await(await page.request.get(`/api/tastings?expression=${id}`)).json()).value;
- expect((await page.request.post('/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating:10,picks:{nose:[],palate:[],finish:[]},words:{nose:'',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
+ expect((await page.request.post('/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating:10,picks:{nose:[],palate:[],finish:[]},notes:'',words:{nose:'',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
  try{await page.goto(`/whisky/${id}`);const row=page.locator('[data-whisky-tasting-action]'),edit=row.getByRole('button',{name:'Edit your tasting',exact:true});
   await expect(page.locator('.shelf-controls').getByRole('button',{name:/Favorite|Saved/})).toBeEnabled();
   const base=await row.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
@@ -84,7 +84,7 @@ test(`bar chooser ${width} ${theme}, no-match, keyboard picker, six-pick cap and
 }
 test('HTTP writes require auth/origin and never expose another member tasting; duplicate save updates',async({page,context,browser})=>{
  await signIn(context);await page.goto('/');const own=await page.request.get('/api/tastings?expression=fixture-expression-a');expect(own.ok()).toBe(true);const c=(await own.json()).value;
- const payload={expressionId:c.expressionId,releaseId:null,rating:7.5,picks:{nose:[],palate:[],finish:[]},words:{nose:'Synthetic isolated note',palate:'',finish:''},ontologyVersion:c.ontologyVersion};
+ const payload={expressionId:c.expressionId,releaseId:null,rating:7.5,picks:{nose:[],palate:[],finish:[]},notes:'',words:{nose:'Synthetic isolated note',palate:'',finish:''},ontologyVersion:c.ontologyVersion};
  const post=()=>page.request.post('/api/tastings',{headers:{origin:'http://localhost:3192'},data:payload});
  const a=await(await post()).json(),b=await(await post()).json();expect(a.value.id).toBe(b.value.id);
  const cross=await page.request.post('/api/tastings',{headers:{origin:'https://external.invalid'},data:payload});expect(cross.status()).toBe(403);

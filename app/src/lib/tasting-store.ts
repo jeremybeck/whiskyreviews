@@ -35,7 +35,7 @@ async function existing(c:PoolClient,member:string,id:string):Promise<OwnTasting
  if(rows.length>1)fail('CATALOG_CONFLICT');const r=rows[0];if(!r)return null;
  const picks=blankPicks();for(const p of (await c.query('SELECT phase,concept_id FROM tasting_pick WHERE tasting_id=$1 ORDER BY phase,concept_id COLLATE "C"',[r.id])).rows)picks[p.phase as keyof typeof picks].push(p.concept_id);
  const meta=(await c.query('SELECT ontology_version FROM catalog_meta WHERE singleton=true')).rows[0];
- return {id:r.id,expressionId:id,releaseId:r.release_id?await canonical(c,r.release_id,'release'):null,rating:Number(r.rating),picks,words:JSON.parse(r.note),ontologyVersion:meta.ontology_version,createdAt:r.created_at.toISOString(),updatedAt:r.updated_at.toISOString()};
+ return {id:r.id,expressionId:id,releaseId:r.release_id?await canonical(c,r.release_id,'release'):null,rating:Number(r.rating),picks,words:JSON.parse(r.note),notes:r.notes??'',ontologyVersion:meta.ontology_version,createdAt:r.created_at.toISOString(),updatedAt:r.updated_at.toISOString()};
 }
 export async function readTastingContext(pool:Pool,member:string,id:string):Promise<TastingResult<TastingContext>>{
  return transaction(pool,false,async c=>{
@@ -74,8 +74,8 @@ export async function saveTasting(pool:Pool,member:string,input:unknown):Promise
   const old=await existing(c,member,expressionId),before=await ownPrint(c,member,meta.ontology.concepts);
   // Follow an imported redirect on edit without replacing the tasting's identity/history.
   if(old)await c.query('UPDATE tasting SET expression_id=$1 WHERE id=$2 AND member_google_id=$3',[expressionId,old.id,member]);
-  const row=(await c.query(`INSERT INTO tasting(id,member_google_id,expression_id,release_id,rating,note) VALUES($1,$2,$3,$4,$5,$6)
-   ON CONFLICT(member_google_id,expression_id) DO UPDATE SET release_id=EXCLUDED.release_id,rating=EXCLUDED.rating,note=EXCLUDED.note,updated_at=clock_timestamp() RETURNING *`,[old?.id??randomUUID(),member,expressionId,releaseId,data.rating,JSON.stringify(data.words)])).rows[0];
+  const row=(await c.query(`INSERT INTO tasting(id,member_google_id,expression_id,release_id,rating,note,notes) VALUES($1,$2,$3,$4,$5,$6,$7)
+   ON CONFLICT(member_google_id,expression_id) DO UPDATE SET release_id=EXCLUDED.release_id,rating=EXCLUDED.rating,note=EXCLUDED.note,notes=EXCLUDED.notes,updated_at=clock_timestamp() RETURNING *`,[old?.id??randomUUID(),member,expressionId,releaseId,data.rating,JSON.stringify(data.words),data.notes])).rows[0];
   await c.query('DELETE FROM tasting_pick WHERE tasting_id=$1',[row.id]);
   for(const phase of PHASES)for(const id of [...data.picks[phase]].sort())await c.query('INSERT INTO tasting_pick VALUES($1,$2,$3)',[row.id,phase,id]);
   // Any successful tasting save fulfils this member's wishlist entry, including historical aliases.

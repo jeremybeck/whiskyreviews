@@ -39,7 +39,7 @@ test('bounded database counts are private, phase-local, unweighted and survive r
  try{
   await initialize(pool,'one@example.test,two@example.test');const source=await syntheticCatalog();await importCatalog(pool,source);const ontology=JSON.parse(source.ontologyText).concepts as Concept[],store=new PostgresStore(pool);
   for(const id of ['one','two'])await store.saveMember({googleId:id,email:`${id}@example.test`,displayName:'Synthetic Member'});
-  const input={expressionId:'fixture-old-a',releaseId:null,rating:1,picks:{...blankPicks(),[COMPARISON_PHASE]:['peaty.smoky_burnt.smoke','peaty']},words:{...blankWords(),[COMPARISON_PHASE]:'PRIVATE own text'},ontologyVersion:'whiskey-tasting-v1'};
+  const input={expressionId:'fixture-old-a',releaseId:null,rating:1,picks:{...blankPicks(),[COMPARISON_PHASE]:['peaty.smoky_burnt.smoke','peaty']},notes:'',words:{...blankWords(),[COMPARISON_PHASE]:'PRIVATE own text'},ontologyVersion:'whiskey-tasting-v1'};
   assert.ok((await saveTasting(pool,'one',input)).ok);assert.ok((await saveTasting(pool,'two',{...input,rating:10})).ok);
   // An unrelated expression with only nose picks must not change palate totals.
   await pool.query("INSERT INTO tasting(id,member_google_id,expression_id,rating,note) VALUES('palate-only','one','synthetic-other',10,$1),('foreign-nose','two','synthetic-third',10,$1)",[JSON.stringify(blankWords())]);

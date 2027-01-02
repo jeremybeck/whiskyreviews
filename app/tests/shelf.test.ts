@@ -49,7 +49,7 @@ test('keyset paging retains sub-millisecond timestamps and deterministic ties wi
 }));
 test('tasting commit atomically fulfils only own wishlist; failed writes keep both data sets',real,async()=>database(async p=>{
  await writeShelf(p,'member-a',write('wishlist'));await writeShelf(p,'member-b',write('wishlist'));
- const input={expressionId:id,releaseId:null,rating:8,picks:blankPicks(),words:{...blankWords(),nose:'Synthetic own note'},ontologyVersion:'whiskey-tasting-v1'};
+ const input={expressionId:id,releaseId:null,rating:8,picks:blankPicks(),notes:'',words:{...blankWords(),nose:'Synthetic own note'},ontologyVersion:'whiskey-tasting-v1'};
  await p.query("CREATE FUNCTION refuse_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Synthetic injected failure'; END $$");await p.query('CREATE TRIGGER refuse_delete BEFORE DELETE ON wishlist FOR EACH ROW EXECUTE FUNCTION refuse_delete()');
  assert.deepEqual(await saveTasting(p,'member-a',input),{ok:false,error:'UNAVAILABLE'});assert.equal((await p.query('SELECT count(*) FROM tasting')).rows[0].count,'0');assert.equal((await p.query('SELECT count(*) FROM wishlist')).rows[0].count,'2');
  await p.query('DROP TRIGGER refuse_delete ON wishlist');assert.ok((await saveTasting(p,'member-a',input)).ok);const flags=await readShelfFlags(p,'member-a',id);assert.ok(flags.ok);if(flags.ok)assert.equal(flags.value.wishlist,false);

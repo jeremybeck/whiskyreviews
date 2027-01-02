@@ -1,0 +1,1 @@
+ALTER TABLE tasting ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 2000);

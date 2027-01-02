@@ -30,7 +30,7 @@ test('edited name persists across Google sign-in and JWT refresh; update and pri
   assert.equal(await store.updateDisplayName('missing','Unclaimed'),false);assert.equal(await store.updateDisplayName('member-a','李 Example'),true);
   assert.equal(await cb.signIn!({account,profile:{...profile,name:'New Google name'}} as never),true);
   const jwt=await cb.jwt!({token:{sub:'member-a',email:profile.email,name:'Stale'}} as never);assert.equal(jwt?.name,'李 Example');assert.equal((await store.member('member-b'))?.displayName,'Morgan');
-  const payload={expressionId:'fixture-expression-a',releaseId:null,rating:8,picks:{...blankPicks(),nose:['peaty.smoky_burnt.smoke']},words:blankWords(),ontologyVersion:'whiskey-tasting-v1'};
+  const payload={expressionId:'fixture-expression-a',releaseId:null,rating:8,picks:{...blankPicks(),nose:['peaty.smoky_burnt.smoke']},notes:'',words:blankWords(),ontologyVersion:'whiskey-tasting-v1'};
   assert.ok((await saveTasting(pool,'member-a',payload)).ok);
   const a=await readNotebookIdentity(pool,'member-a'),b=await readNotebookIdentity(pool,'member-b');assert.ok(a.ok&&b.ok);if(a.ok&&b.ok){assert.equal(a.value.snapshot.total,1);assert.equal(a.value.ratedCount,1);assert.equal(a.value.snapshot.counts.nose.peaty,1);assert.equal(b.value.snapshot.total,0);assert.equal(b.value.ratedCount,0);}
  }finally{await pool.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}

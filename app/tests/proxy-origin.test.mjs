@@ -103,7 +103,7 @@ test("production proxy origin: Google initiation and all error redirects", { tim
   assert.equal((rendered.match(/class="tasting-row"/g) ?? []).length,10);
   assert.ok(rendered.includes("More tastings"));
   // W5a real production handler/storage, with synthetic members and no provider calls.
-  const tastingPayload={expressionId:'fixture-old-a',releaseId:'fixture-release-a',rating:8.5,ontologyVersion:JSON.parse(source.ontologyText).ontology_version,picks:{nose:['peaty.smoky_burnt.smoke'],palate:[],finish:[]},words:{nose:'Synthetic private note',palate:'',finish:''}};
+  const tastingPayload={expressionId:'fixture-old-a',releaseId:'fixture-release-a',rating:8.5,ontologyVersion:JSON.parse(source.ontologyText).ontology_version,picks:{nose:['peaty.smoky_burnt.smoke'],palate:[],finish:[]},notes:'',words:{nose:'Synthetic private note',palate:'',finish:''}};
   const writeHeaders={...member,origin:canonical,'content-type':'application/json'};
   const unauth=await fetch(base+'/api/tastings',{method:'POST',headers:{...proxy,origin:canonical,'content-type':'application/json'},body:JSON.stringify(tastingPayload)});assert.equal(unauth.status,401);
   const cross=await fetch(base+'/api/tastings',{method:'POST',headers:{...writeHeaders,origin:'https://external.invalid'},body:JSON.stringify(tastingPayload)});assert.equal(cross.status,403);

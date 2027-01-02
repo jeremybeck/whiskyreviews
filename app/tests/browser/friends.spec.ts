@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {encode} from 'next-auth/jwt';
 const origin='http://localhost:3192',secret='offline-fixture-only-never-a-real-secret-123456789',id='fixture-catalog-028';
 async function signIn(context:BrowserContext,key:string){const name='authjs.session-token';await context.addCookies([{name,value:await encode({secret,salt:name,token:{sub:`google-friends-${key}`,email:`friends-${key}@example.test`,name:'Synthetic'}}),url:origin,httpOnly:true,sameSite:'Lax'}]);}
-async function write(context:BrowserContext,rating:number){const c=(await(await context.request.get(origin+`/api/tastings?expression=${id}`)).json()).value;expect((await context.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating,picks:{nose:[],palate:['fruity.group.note0'],finish:[]},words:{nose:'',palate:'Synthetic shared tasting',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);}
+async function write(context:BrowserContext,rating:number){const c=(await(await context.request.get(origin+`/api/tastings?expression=${id}`)).json()).value;expect((await context.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating,picks:{nose:[],palate:['fruity.group.note0'],finish:[]},notes:'',words:{nose:'',palate:'Synthetic shared tasting',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);}
 async function remove(context:BrowserContext){await context.request.delete(origin+'/api/tastings',{headers:{origin},data:{expressionId:id}});}
 for(const width of [360,390,412,1280])for(const theme of ['light','dark'] as const){
  test(`friends no/one/two, filters, privacy and print source ${width} ${theme}`,async({page,context,browser})=>{
@@ -35,7 +35,7 @@ for(const kind of ['nothing','friends only','Reddit only'] as const)test(`At the
  try{
   if(kind==='friends only'){
    const c=(await(await sam.request.get(origin+`/api/tastings?expression=${expression}`)).json()).value;
-   expect((await sam.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:expression,releaseId:null,rating:8,picks:{nose:['fruity.group.note0'],palate:[],finish:[]},words:{nose:'Synthetic friends-only tasting',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
+   expect((await sam.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:expression,releaseId:null,rating:8,picks:{nose:['fruity.group.note0'],palate:[],finish:[]},notes:'',words:{nose:'Synthetic friends-only tasting',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
   }
   await page.goto(`/whisky/${expression}`);await expect(page.getByRole('heading',{name:'At the table',exact:true})).toHaveCount(kind==='nothing'?0:1);
   await expect(page.locator('.friend-tasting')).toHaveCount(kind==='friends only'?1:0);
