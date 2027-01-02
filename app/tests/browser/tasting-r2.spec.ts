@@ -7,7 +7,7 @@ const origin='http://localhost:3192';
 test('R2 no-op open cannot restore v1 over a newer server tasting from another device',async({page,context,browser})=>{
  await signIn(context);const id='fixture-catalog-039';
  const c=(await(await page.request.get(`/api/tastings?expression=${id}`)).json()).value;
- const payload={expressionId:id,releaseId:null,rating:6,picks:{nose:[],palate:[],finish:[]},words:{nose:'Synthetic v1',palate:'',finish:''},ontologyVersion:c.ontologyVersion};
+ const payload={expressionId:id,releaseId:null,rating:6,picks:{nose:[],palate:[],finish:[]},notes:'',words:{nose:'Synthetic v1',palate:'',finish:''},ontologyVersion:c.ontologyVersion};
  expect((await page.request.post('/api/tastings',{headers:{origin},data:payload})).ok()).toBe(true);
  await page.goto(`/whisky/${id}`);await page.getByRole('button',{name:'Edit your tasting',exact:true}).click();
  const editor=page.getByRole('dialog',{name:'Edit your tasting',exact:true});await expect(editor.getByRole('radio',{name:'6',exact:true})).toHaveAttribute('aria-checked','true');

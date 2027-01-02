@@ -10,7 +10,7 @@ async function signIn(context:BrowserContext,key='viewer'){
 async function clear(context:BrowserContext){for(const id of [...rated,bottle])expect((await context.request.delete(origin+'/api/tastings',{headers:{origin},data:{expressionId:id}})).ok()).toBe(true);}
 async function write(context:BrowserContext,id:string,described=true){
  const c=(await(await context.request.get(origin+`/api/tastings?expression=${id}`)).json()).value;
- expect((await context.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating:8.5,picks:{nose:['fruity.group.note0'],palate:[],finish:[],[COMPARISON_PHASE]:described?['peaty.smoky_burnt.smoke','woody.group.note0']:[]},words:{nose:'',palate:'Synthetic private comparison fixture',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
+ expect((await context.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:id,releaseId:null,rating:8.5,picks:{nose:['fruity.group.note0'],palate:[],finish:[],[COMPARISON_PHASE]:described?['peaty.smoky_burnt.smoke','woody.group.note0']:[]},notes:'',words:{nose:'',palate:'Synthetic private comparison fixture',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
 }
 const section=(page:Page)=>page.getByRole('region',{name:'You and Synthetic Reserve 32',exact:true});
 async function accessible(page:Page){

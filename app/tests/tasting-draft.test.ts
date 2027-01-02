@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeTastingDraft,restoreTastingDraft,clearTastingDrafts} from '../src/lib/tasting-draft.ts';
 import {blankPicks,blankWords,type TastingInput,type TastingContext} from '../src/lib/tasting-contract.ts';
-const input:TastingInput={expressionId:'synthetic-expression',releaseId:null,rating:8.5,picks:blankPicks(),words:blankWords(),ontologyVersion:'synthetic-v1'};
+const input:TastingInput={expressionId:'synthetic-expression',releaseId:null,rating:8.5,picks:blankPicks(),notes:'',words:blankWords(),ontologyVersion:'synthetic-v1'};
 const context:TastingContext={expressionId:input.expressionId,name:'Synthetic bottle',memberKey:'synthetic-member',ontologyVersion:'synthetic-v2',concepts:[],releases:[],own:{...input,id:'synthetic-tasting',createdAt:new Date(1000).toISOString(),updatedAt:new Date(3000).toISOString()}};
 test('device draft prefers a newer server copy and retains the recorded timestamp on restore',()=>{
  assert.equal(restoreTastingDraft(encodeTastingDraft(input,'edit',2000),context),null);

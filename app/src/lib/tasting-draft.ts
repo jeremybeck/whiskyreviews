@@ -9,7 +9,7 @@ export function restoreTastingDraft(raw:string,context:TastingContext):TastingIn
   const record=JSON.parse(raw);
   // Legacy un-timed records may have been produced by an unchanged open. Never restore them.
   if(record?.version!==2||!['edit','failed-save'].includes(record.reason)||!Number.isFinite(record.recordedAt)||record.recordedAt<=0||!record.input)return null;
-  const input=record.input,parsed=validateTasting({...input,rating:input.rating===0?1:input.rating});
+  const input={...record.input,...(!Object.hasOwn(record.input,'notes')?{notes:''}:{})},parsed=validateTasting({...input,rating:input.rating===0?1:input.rating});
   if(!parsed.ok||input.expressionId!==context.expressionId)return null;
   if(context.own){const serverTime=Date.parse(context.own.updatedAt);if(!Number.isFinite(serverTime)||serverTime>record.recordedAt)return null;}
   return {...input,ontologyVersion:context.ontologyVersion};

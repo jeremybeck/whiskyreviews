@@ -48,7 +48,7 @@ export async function readShelf(pool:Pool,member:string,tab:ShelfTab,after=''):P
    const ts=(await c.query('SELECT * FROM tasting WHERE member_google_id=$1 AND expression_id=ANY($2::text[])',[member,page.map(r=>r.source_id)])).rows;
    const picks=(await c.query('SELECT tasting_id,phase,concept_id FROM tasting_pick WHERE tasting_id=ANY($1::text[]) ORDER BY phase,concept_id COLLATE "C"',[ts.map(r=>r.id)])).rows;
    for(const t of ts){const selected=blankPicks();for(const p of picks)if(p.tasting_id===t.id)selected[p.phase as Phase].push(p.concept_id);
-    own.set(t.expression_id,{id:t.id,expressionId:t.expression_id,releaseId:t.release_id,rating:Number(t.rating),picks:selected,words:JSON.parse(t.note),ontologyVersion:meta.ontology_version,createdAt:t.created_at.toISOString(),updatedAt:t.updated_at.toISOString()});}
+    own.set(t.expression_id,{id:t.id,expressionId:t.expression_id,releaseId:t.release_id,rating:Number(t.rating),picks:selected,words:JSON.parse(t.note),notes:t.notes??'',ontologyVersion:meta.ontology_version,createdAt:t.created_at.toISOString(),updatedAt:t.updated_at.toISOString()});}
   }
   const last=page.at(-1);
   return {rows:page.map(r=>{const card=catalogCard(r),t=own.get(r.source_id);return {id:card.id,name:card.name,meta:card.meta,tastingCount:card.tastingCount,phases:card.phases,...(t?{own:{...t,expressionId:card.id}}:{})};}),

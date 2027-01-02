@@ -16,7 +16,7 @@ test('first, second and edited own tasting Reveal; no other member/catalog data,
  await remove(page,a);await remove(page,b);
  const other=await browser.newContext();try{
   await signIn(other,true);const c=(await(await other.request.get(origin+`/api/tastings?expression=${a}`)).json()).value;
-  expect((await other.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:a,releaseId:null,rating:10,picks:{nose:['peaty'],palate:['peaty'],finish:['peaty']},words:{nose:'Synthetic other member words',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
+  expect((await other.request.post(origin+'/api/tastings',{headers:{origin},data:{expressionId:a,releaseId:null,rating:10,picks:{nose:['peaty'],palate:['peaty'],finish:['peaty']},notes:'',words:{nose:'Synthetic other member words',palate:'',finish:''},ontologyVersion:c.ontologyVersion}})).ok()).toBe(true);
   await save(page,a,'Fruity');await expect(reveal(page).getByRole('heading',{level:1})).toHaveText('Your print starts here.');await expect(reveal(page)).toContainText('Early read · 1 tasting');await expect(reveal(page).getByRole('heading',{name:'What changed'})).toHaveCount(0);
   const print=reveal(page).getByRole('img');await expect(print.locator('[data-cell-family="fruity"][data-cell-phase="nose"]')).toHaveAttribute('data-count','1');await expect(print.locator('[data-cell-family="peaty"][data-cell-phase="nose"]')).toHaveAttribute('data-count','0');await expect(reveal(page)).not.toContainText('Synthetic other member words');
   await reveal(page).getByRole('button',{name:'Back to the whisky'}).click();await expect(page).toHaveURL(new RegExp(`/whisky/${a}$`));await expect(page.getByRole('region',{name:'Your tasting'})).toContainText('8.0 / 10');
