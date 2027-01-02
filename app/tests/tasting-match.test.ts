@@ -41,3 +41,26 @@ test('determinism, no input mutation, empty input and long separator/text inputs
 test('plural-equivalent overlapping terms ask instead of silently preferring one',()=>{
  const cs=[...concepts,{concept_id:'different',label:'Berries',level:'descriptor',family:'fruity'}];const r=matchWords('berries',context({lexicon:buildLexicon(cs,[])}));assert.equal(r.selected.length,0);assert.deepEqual(r.asks[0].conceptIds,['berry','different']);
 });
+
+const negationContext=()=>context({lexicon:buildLexicon([...concepts,{concept_id:'peaty',label:'Peaty',family:'peaty',level:'family'}],[{term:'smoky',conceptIds:['smoke','peat'],kind:'ask',line:2}])});
+import {negationCases} from './support/tasting-match-cases.ts';
+for(const [text,selected,asks,skipped] of negationCases)test(`widened negation: ${text}`,()=>{
+ const c=negationContext(),before=JSON.stringify(c),r=matchWords(text,c);
+ assert.deepEqual(r.selected.map(x=>x.conceptId),selected);
+ assert.deepEqual(r.asks.flatMap(x=>x.conceptIds),asks);
+ assert.deepEqual(r.skipped.flatMap(x=>x.conceptIds),skipped);
+ for(const item of [...r.skipped,...r.asks])assert.equal(text.slice(item.span!.start,item.span!.end),item.text);
+ assert.equal(JSON.stringify(matchWords(text,c)),JSON.stringify(r));assert.equal(JSON.stringify(c),before);
+ if(!selected.length&&!asks.length&&skipped.length)assert.deepEqual(r.unmatched,[]);
+});
+for(const n of ['no','not','without','lacks','lack','lacking','never','none','nor','neither','zero','minimal','hardly','barely','scarcely','absence','absent','missing','devoid','free of','isnt','arent','wasnt','werent','doesnt','dont','didnt','wont','cant','cannot','couldnt','wouldnt','shouldnt','hasnt','havent','hadnt','aint'])test(`all pre-negators: ${n}`,()=>{
+ const r=matchWords(`${n} peat`,negationContext());assert.equal(r.selected.length,0);assert.equal(r.asks.length,0);assert.equal(r.skipped[0].text,`${n} peat`);assert.deepEqual(r.unmatched,[]);
+});
+for(const word of ['only','just','merely','simply'])test(`not ${word} asks`,()=>{
+ const r=matchWords(`not ${word} peat`,negationContext());assert.equal(r.selected.length,0);assert.equal(r.skipped.length,0);assert.deepEqual(r.asks[0].conceptIds,['peat']);
+});
+test('post-free covers source span; punctuation separates it; hostile negation is bounded',()=>{
+ const r=matchWords('PEAT-free',negationContext());assert.equal(r.skipped[0].text,'PEAT-free');assert.deepEqual(r.skipped[0].span,{start:0,end:9});assert.deepEqual(r.unmatched,[]);
+ assert.deepEqual(ids('peat, free'),['peat']);assert.deepEqual(ids('peat however free'),['peat']);
+ const start=performance.now();matchWords('no smoke or peat and '.repeat(50),negationContext());assert.ok(performance.now()-start<100);
+});

@@ -7,7 +7,8 @@ export interface Ask extends WordSource {conceptIds:string[]}
 export interface MatchContext {lexicon:Lexicon;selectedIds:string[];mentions:Record<string,number>;phaseTastings:number;removed:{term:string;conceptId:string}[];cap?:number}
 export interface MatchResult {selected:Selection[];asks:Ask[];skipped:Ask[];unmatched:WordSource[];overflow:Selection[];others:(Selection&{count:number})[]}
 interface Token {value:string;start:number;end:number;clause:number;boundary:boolean}
-const negators=new Set(['no','not','without','lacks']);
+const negators=new Set(['no','not','without','lacks','lack','lacking','never','none','nor','neither','zero','minimal','hardly','barely','scarcely','absence','absent','missing','devoid','isnt','arent','wasnt','werent','doesnt','dont','didnt','wont','cant','cannot','couldnt','wouldnt','shouldnt','hasnt','havent','hadnt','aint']);
+const qualifiers=new Set(['only','just','merely','simply']);
 const stops=new Set(['a','an','and','the','of','with','but','very','quite','like','some','is','it','its']);
 function tokenize(raw:string){
  const tokens:Token[]=[];let clause=0,end=0;
@@ -25,21 +26,33 @@ export function matchWords(text:string,context:MatchContext):MatchResult{
  const removed=new Set(context.removed.map(r=>JSON.stringify([normalise(r.term),r.conceptId])));
  const count=(id:string)=>Number.isFinite(context.mentions[id])&&context.mentions[id]>0?context.mentions[id]:0;
  const order=(a:string,b:string)=>count(b)-count(a)||byteOrder(a,b);
+ // Carry negation only across a single conjunction immediately between matches.
+ let previous:{last:number;start:number;mode:'skip'|'ask'|null}|undefined;
  for(let i=0;i<tokens.length;){
   if(tokens[i].boundary){i++;continue;}
   const matching=context.lexicon.entries.filter(e=>e.tokens.length<=4&&e.tokens.every((word,j)=>tokens[i+j]?.clause===tokens[i].clause&&same(tokens[i+j].value,word))),found=matching[0];
   if(!found){i++;continue;}const last=i+found.tokens.length-1;for(let j=i;j<=last;j++)consumed.add(j);
-  let negator=-1;for(let j=i-1;j>=Math.max(0,i-3);j--)if(tokens[j].clause===tokens[i].clause&&negators.has(tokens[j].value)){negator=j;break;}
-  const tied=matching.filter(e=>e.tokens.length===found.tokens.length),conceptIds=[...new Set(tied.flatMap(e=>e.conceptIds))].sort(order),ambiguous=conceptIds.length>1||tied.some(e=>e.kind==='ask'),start=tokens[negator>=0?negator:i].start,end=tokens[last].end;
+  let negator=-1;for(let j=i-1;j>=Math.max(0,i-3);j--)if(tokens[j].clause===tokens[i].clause&&(negators.has(tokens[j].value)||tokens[j].value==='free'&&tokens[j+1]?.value==='of'&&j+1<i)){negator=j;break;}
+  const joined=previous?.mode&&previous.last+2===i&&tokens[previous.last].clause===tokens[i].clause&&['or','nor','and'].includes(tokens[i-1].value);
+  const postFree=tokens[last+1]?.clause===tokens[i].clause&&tokens[last+1].value==='free';
+  let mode:'skip'|'ask'|null=negator>=0?(tokens[negator].value==='not'&&qualifiers.has(tokens[negator+1]?.value)?'ask':'skip'):null;
+  let sourceStart=negator>=0?negator:i;
+  if(joined){mode=tokens[i-1].value==='and'?'ask':previous!.mode;sourceStart=previous!.start;}
+  if(postFree)mode='skip';
+  while(mode&&sourceStart>0&&tokens[sourceStart-1].clause===tokens[i].clause&&negators.has(tokens[sourceStart-1].value))sourceStart--;
+  const sourceLast=last+Number(postFree);
+  const tied=matching.filter(e=>e.tokens.length===found.tokens.length),conceptIds=[...new Set(tied.flatMap(e=>e.conceptIds))].sort(order),ambiguous=conceptIds.length>1||tied.some(e=>e.kind==='ask'),start=tokens[sourceStart].start,end=tokens[sourceLast].end;
   const source={term:found.term,text:text.slice(start,end),span:{start,end}};
-  if(negator>=0){consumed.add(negator);result.skipped.push({...source,conceptIds});}
-  else if(ambiguous){
+  if(mode)for(let j=sourceStart;j<=sourceLast;j++)consumed.add(j);
+  previous={last:sourceLast,start:sourceStart,mode};
+  if(mode==='skip')result.skipped.push({...source,conceptIds});
+  else if(mode==='ask'||ambiguous){
    conceptIds.forEach(id=>asked.add(id));if(!askedTerms.has(found.term)){result.asks.push({...source,conceptIds});askedTerms.add(found.term);}
   }else{
    const conceptId=conceptIds[0];if(!removed.has(JSON.stringify([found.term,conceptId]))&&!encountered.has(conceptId)){
     encountered.add(conceptId);const entry={...source,conceptId};if(result.selected.length<cap){result.selected.push(entry);selected.add(conceptId);}else result.overflow.push(entry);
    }
-  }i=last+1;
+  }i=sourceLast+1;
  }
  let pending:number[]=[];
  const flush=()=>{if(pending.length){const start=tokens[pending[0]].start,end=tokens[pending.at(-1)!].end;result.unmatched.push({term:normalise(text.slice(start,end)),text:text.slice(start,end),span:{start,end}});pending=[];}};

@@ -86,3 +86,19 @@ export const concepts:LexiconConcept[]=[
  {concept_id:'smoke',label:'Smoke',family:'peaty',level:'descriptor',aliases:['Fumé'],source_terms:{synthetic:['wood smoke']}},
  {concept_id:'unknown',label:'Other smoke',family:'peaty',level:'other'},
 ];
+
+// Synthetic negation cases: text, selected ids, asked ids, skipped ids.
+export const negationCases:[string,string[],string[],string[]][]=[
+ ...["isn't peaty","isn’t peaty","isnt peaty","never peaty"].map(text=>[text,[],[],['peaty']] as [string,string[],string[],string[]]),
+ ...['peat free','peat-free','free of peat','lacking peat','hardly any peat'].map(text=>[text,[],[],['peat']] as [string,string[],string[],string[]]),
+ ["doesn't taste of oak",[],[],['oak']],['absence of smoke',[],[],['smoke']],['zero smoke',[],[],['smoke']],['minimal smoke',[],[],['smoke']],
+ ['no smoke or peat',[],[],['smoke','peat']],['no smoke nor peat',[],[],['smoke','peat']],
+ ['never smoky',[],[],['peat','smoke']],["isn't smoky",[],[],['peat','smoke']],
+ ['no smoke and peat',[],['peat'],['smoke']],['not only smoky',[],['peat','smoke'],[]],
+ ['no oak notes but a lot of vanilla',['vanilla'],[],['oak']],['not bad, very peaty',['peaty'],[],[]],
+ ['no smoke, lots of vanilla',['vanilla'],[],['smoke']],['a free sample of peat',['peat'],[],[]],
+ ['peat, free of smoke',['peat'],[],['smoke']],['peat zero',['peat'],[],[]],
+ ['minimal one two three peat',['peat'],[],[]],['never one two peat',[],[],['peat']],['never one two three peat',['peat'],[],[]],
+ ['no green apple',[],[],['green_apple']],['not without peat',[],[],['peat']],['not bad very peaty',[],[],['peaty']],
+ ['no smoke or peat or oak',[],[],['smoke','peat','oak']],['smoke-free',[],[],['smoke']],
+];
